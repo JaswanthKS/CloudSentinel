@@ -102,7 +102,8 @@ cloudsentinel/
 │   ├── test_cloudtrail.py
 │   ├── test_reporting.py
 │   ├── test_guardduty.py
-│   └── test_lambda_checks.py
+│   ├── test_lambda_checks.py
+│   └── test_securityhub.py
 ├── examples/
 │   ├── cloudsentinel-exceptions.json
 │   └── cloudsentinel-readonly-policy.json
