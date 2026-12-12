@@ -6,9 +6,11 @@ from botocore.exceptions import BotoCoreError, ClientError
 from cloudsentinel.checks.cloudfront import scan_cloudfront
 from cloudsentinel.checks.cloudtrail import scan_cloudtrail
 from cloudsentinel.checks.ec2 import scan_instances, scan_security_groups, scan_volumes, scan_vpc_controls
+from cloudsentinel.checks.guardduty import scan_guardduty
 from cloudsentinel.checks.iam import scan_iam
 from cloudsentinel.checks.lambda_checks import scan_lambda
 from cloudsentinel.checks.s3 import scan_s3
+from cloudsentinel.checks.securityhub import scan_securityhub
 from cloudsentinel.models import ScanReport
 
 
@@ -45,6 +47,16 @@ def run_scan(profile: str | None = None, region: str | None = None, key_age_days
         scan_cloudtrail(session.client("cloudtrail", region_name=scan_region), report, region=scan_region)
     except (BotoCoreError, ClientError) as exc:
         report.add_error("cloudtrail", "initialize", exc.__class__.__name__)
+
+    try:
+        scan_guardduty(session.client("guardduty", region_name=scan_region), report, region=scan_region)
+    except (BotoCoreError, ClientError) as exc:
+        report.add_error("guardduty", "initialize", exc.__class__.__name__)
+
+    try:
+        scan_securityhub(session.client("securityhub", region_name=scan_region), report, region=scan_region)
+    except (BotoCoreError, ClientError) as exc:
+        report.add_error("securityhub", "initialize", exc.__class__.__name__)
 
     try:
         ec2 = session.client("ec2", region_name=scan_region)
