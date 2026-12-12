@@ -1,6 +1,6 @@
 # CloudSentinel
 
-CloudSentinel is an educational, read-only AWS security posture scanner. The current version checks selected controls for IAM, S3, CloudFront, Lambda, CloudTrail, and EC2/VPC, then writes a JSON report.
+CloudSentinel is an educational, read-only AWS security posture scanner. Version 0.4.0 checks selected controls for IAM, S3, CloudFront, Lambda, CloudTrail, GuardDuty, Security Hub, and EC2/VPC, then writes a JSON report.
 
 ## Current checks
 
