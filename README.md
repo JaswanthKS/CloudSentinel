@@ -10,7 +10,9 @@ CloudSentinel is an educational, read-only AWS security posture scanner. Version
 | S3 | Bucket-level public access blocks, public bucket policy classification, default encryption, versioning |
 | CloudFront | Viewer HTTPS policy, custom origin protocol, access logging, minimum TLS for custom domains |
 | Lambda | Unconditional wildcard invoke grants, function URL authentication |
-| CloudTrail | Trail presence, active logging, multi-region setting, log-file validation |\n| GuardDuty | Detector presence and status, active high-severity findings summary |\n| Security Hub | Hub status, active high-severity findings summary |
+| CloudTrail | Trail presence, active logging, multi-region setting, log-file validation |
+| GuardDuty | Detector presence and status, active high-severity findings summary |
+| Security Hub | Hub status, active high-severity findings summary |
 | EC2/VPC | Internet-open security-group ingress, public IPv4 indicators, EBS encryption, default VPC presence, VPC Flow Logs |
 
 The scanner does not retrieve S3 object contents, secret values, or access-key secret material. It does not modify AWS resources. The score is a simple project metric and is not an AWS or compliance score. A scan with API permission errors is incomplete, so inspect `errors` before relying on its score.
@@ -77,26 +79,28 @@ cloudsentinel/
 │   ├── checks/
 │   │   ├── cloudfront.py
 │   │   ├── cloudtrail.py
+│   │   ├── guardduty.py
 │   │   ├── ec2.py
 │   │   ├── iam.py
 │   │   ├── lambda_checks.py
-│   │   └── s3.py
+│   │   ├── s3.py
+│   │   └── securityhub.py
 │   ├── cli.py
 │   ├── models.py
 │   └── scanner.py
 ├── tests/
 │   ├── test_cloudfront.py
 │   ├── test_cloudtrail.py
+│   ├── test_guardduty.py
 │   └── test_lambda_checks.py
 └── pyproject.toml
 ```
 
 ## Planned next steps
 
-1. Add GuardDuty and Security Hub checks.
-2. Add historical scan comparison and documented exception handling.
-3. Expand test coverage for permission failures and uncommon resource-policy shapes.
-4. Refine framework mappings and scoring after the check catalog is established.
+1. Add historical scan comparison and documented exception handling.
+2. Expand test coverage for permission failures, pagination, and uncommon resource-policy shapes.
+3. Refine framework mappings and scoring after the check catalog is established.
 
 ## License
 
