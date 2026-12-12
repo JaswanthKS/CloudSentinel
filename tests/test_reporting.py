@@ -33,6 +33,20 @@ class ReportingTests(unittest.TestCase):
         self.assertEqual(result["severity_changes"][0]["previous_severity"], "LOW")
         self.assertEqual(result["severity_changes"][0]["current_severity"], "MEDIUM")
 
+    def test_compare_reports_sorts_null_and_named_regions(self):
+        baseline = {
+            "account_id": "123456789012",
+            "findings": [
+                {"check_id": "A", "resource": "same", "region": None, "severity": "LOW"},
+                {"check_id": "A", "resource": "same", "region": "us-east-1", "severity": "LOW"},
+            ],
+        }
+        current = {"account_id": "123456789012", "findings": []}
+
+        result = compare_reports(current, baseline)
+
+        self.assertEqual(result["resolved_count"], 2)
+
     def test_compare_reports_rejects_different_accounts(self):
         with self.assertRaisesRegex(ValueError, "does not match"):
             compare_reports({"account_id": "a", "findings": []}, {"account_id": "b", "findings": []})
