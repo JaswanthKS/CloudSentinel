@@ -53,8 +53,8 @@ def compare_reports(current: dict[str, Any], baseline: dict[str, Any]) -> dict[s
     previous_keys = set(previous)
     latest_keys = set(latest)
 
-    new_findings = [_finding_summary(latest[key]) for key in sorted(latest_keys - previous_keys)]
-    resolved_findings = [_finding_summary(previous[key]) for key in sorted(previous_keys - latest_keys)]
+    new_findings = [_finding_summary(latest[key]) for key in sorted(latest_keys - previous_keys, key=lambda key: (key[0], key[1], key[2] or ""))]
+    resolved_findings = [_finding_summary(previous[key]) for key in sorted(previous_keys - latest_keys, key=lambda key: (key[0], key[1], key[2] or ""))]
     retained_keys = previous_keys & latest_keys
     severity_changes = [
         {
@@ -64,7 +64,7 @@ def compare_reports(current: dict[str, Any], baseline: dict[str, Any]) -> dict[s
             "previous_severity": previous[key].get("severity"),
             "current_severity": latest[key].get("severity"),
         }
-        for key in sorted(retained_keys)
+        for key in sorted(retained_keys, key=lambda key: (key[0], key[1], key[2] or ""))
         if previous[key].get("severity") != latest[key].get("severity")
     ]
 
