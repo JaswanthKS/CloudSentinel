@@ -1,6 +1,6 @@
 # CloudSentinel
 
-CloudSentinel is an educational, read-only AWS security posture scanner. Version 0.4.0 checks selected controls for IAM, S3, CloudFront, Lambda, CloudTrail, GuardDuty, Security Hub, and EC2/VPC, then writes a JSON report.
+CloudSentinel is an educational, read-only AWS security posture scanner. Version 0.5.0 checks selected controls for IAM, S3, CloudFront, Lambda, CloudTrail, GuardDuty, Security Hub, and EC2/VPC, then writes a JSON report.
 
 ## Current checks
 
@@ -45,6 +45,14 @@ Or select a named profile:
 cloudsentinel scan --profile spacecuriosity-readonly --region us-east-1 --output reports/assessment.json
 ```
 
+Compare with a prior report and annotate documented exceptions:
+  
+```bash
+cloudsentinel scan --baseline reports/previous.json --exceptions config/exceptions.json --output reports/current.json
+```
+
+Exception entries must use exact check IDs, resource identifiers, and regions, include a reason, and expire on a date in YYYY-MM-DD format. Active exceptions annotate matching findings; they do not remove findings from the report or change the score. Expired and stale exceptions are listed for review.
+
 Change the age threshold for active access keys:
 
 ```bash
@@ -61,7 +69,7 @@ python -m unittest discover -s tests -v
 
 ## Report
 
-The JSON includes account ID, finding evidence, severity counts, checks that passed, API errors, a completion time, and the project's score. Review findings against intended architecture before changing a resource. CloudFront-backed public data, for example, may be intentionally accessible through a distribution while the S3 origin remains private.
+The JSON includes account ID, finding evidence, severity counts, checks that passed, API errors, a completion time, and the project's score. Reports can include a `comparison` section when `--baseline` is supplied and exact-resource exception annotations when `--exceptions` is supplied. Review findings against intended architecture before changing a resource. CloudFront-backed public data, for example, may be intentionally accessible through a distribution while the S3 origin remains private.
 
 ## Safety and limitations
 
