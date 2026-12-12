@@ -102,7 +102,7 @@ def load_exceptions(path: Path) -> list[dict[str, str | None]]:
         expires_on = entry.get("expires_on")
         if not all(isinstance(value, str) and value.strip() for value in (check_id, resource, reason, expires_on)):
             raise ValueError("Each exception requires non-empty check_id, resource, reason, and expires_on fields.")
-        if check_id == "*" or resource == "*":
+        if any(marker in value for value in (check_id, resource) for marker in ("*", "?")):
             raise ValueError("Exceptions must target an exact check_id and resource; wildcards are not allowed.")
         if region is not None and (not isinstance(region, str) or not region.strip()):
             raise ValueError("Exception region must be a non-empty region string or null.")
