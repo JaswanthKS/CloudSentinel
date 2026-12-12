@@ -107,7 +107,9 @@ def load_exceptions(path: Path) -> list[dict[str, str | None]]:
         if region is not None and (not isinstance(region, str) or not region.strip()):
             raise ValueError("Exception region must be a non-empty region string or null.")
         try:
-            date.fromisoformat(expires_on)
+            parsed_expiry = date.fromisoformat(expires_on)
+            if parsed_expiry.isoformat() != expires_on:
+                raise ValueError
         except ValueError as exc:
             raise ValueError("Exception expires_on must use YYYY-MM-DD format.") from exc
 
