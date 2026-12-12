@@ -25,7 +25,11 @@ source .venv/bin/activate       # Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -e .
 ```
 
-Use an AWS identity with only the read permissions needed for the checks. The scanner calls STS `GetCallerIdentity`; S3 `ListAllMyBuckets`, `GetBucketLocation`, `GetPublicAccessBlock`, `GetBucketPolicyStatus`, `GetEncryptionConfiguration`, and `GetBucketVersioning`; IAM `GetAccountSummary`, `ListUsers`, `ListMFADevices`, and `ListAccessKeys`; CloudFront `ListDistributions`; Lambda `ListFunctions`, `GetPolicy`, and `GetFunctionUrlConfig`; CloudTrail `DescribeTrails` and `GetTrailStatus`; EC2 `DescribeSecurityGroups`, `DescribeInstances`, `DescribeVolumes`, `DescribeVpcs`, and `DescribeFlowLogs`.
+Use an AWS identity with only the read permissions needed for the checks. The scanner calls STS `GetCallerIdentity` (which does not require an allow permission); S3 `ListAllMyBuckets`, `GetBucketLocation`, `GetBucketPublicAccessBlock`, `GetBucketPolicyStatus`, `GetEncryptionConfiguration`, and `GetBucketVersioning`; IAM `GetAccountSummary`, `ListUsers`, `ListMFADevices`, and `ListAccessKeys`; CloudFront `ListDistributions`; Lambda `ListFunctions`, `GetPolicy`, and `GetFunctionUrlConfig`; CloudTrail `DescribeTrails` and `GetTrailStatus`; EC2 `DescribeSecurityGroups`, `DescribeInstances`, `DescribeVolumes`, `DescribeVpcs`, and `DescribeFlowLogs`.
+
+### Example IAM policy
+
+The starter policy is in [`examples/cloudsentinel-readonly-policy.json`](examples/cloudsentinel-readonly-policy.json). Before using it, replace `123456789012` with your AWS account ID and change `us-east-1` if you scan another region. The policy grants no create, update, delete, or invoke actions. It scopes S3 bucket reads to buckets owned by the account and IAM user reads to that account; inventory APIs that require `Resource: "*"` are listed explicitly. Review the policy against the checks you enable and the AWS policy simulator before attaching it.
 
 Run with your configured default credentials:
 
