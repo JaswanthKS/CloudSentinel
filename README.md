@@ -75,6 +75,7 @@ Mappings cite the current [AWS Security Hub CSPM control reference](https://docs
 | --- | --- | --- |
 | Root MFA / IAM user MFA / 90-day access-key age | IAM.9 / IAM.19 / IAM.3 | Direct |
 | S3 bucket public-access settings / versioning | S3.1 / S3.14 | Partial / direct |
+| Public Lambda invoke policy | Lambda.1 | Partial |
 | CloudFront viewer HTTPS / origin HTTPS / logging / minimum TLS | CloudFront.3 / .9 / .5 / .15 | Partial / direct / direct / partial |
 | CloudTrail presence, multi-Region, delivery / log validation | CloudTrail.1 / .4 | Partial / direct |
 | GuardDuty detector enabled | GuardDuty.1 | Direct |
