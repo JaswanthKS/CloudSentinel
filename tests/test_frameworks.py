@@ -15,6 +15,12 @@ class FrameworkMappingTests(unittest.TestCase):
     def test_does_not_apply_ninety_day_mapping_to_custom_threshold(self):
         self.assertEqual(controls_for("IAM_ACCESS_KEY_AGE", {"threshold_days": 120}), [])
 
+    def test_marks_lambda_public_policy_mapping_as_partial(self):
+        mappings = controls_for("LAMBDA_PUBLIC_INVOKE", {})
+
+        self.assertEqual(mappings[0]["control_id"], "Lambda.1")
+        self.assertEqual(mappings[0]["coverage"], "partial")
+
     def test_maps_only_the_ssh_and_rdp_ports_in_open_ingress(self):
         mappings = controls_for("EC2_SG_PUBLIC_INGRESS", {
             "open_rules": [
