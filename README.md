@@ -95,20 +95,24 @@ cloudsentinel/
 │   │   └── securityhub.py
 │   ├── cli.py
 │   ├── models.py
+│   ├── reporting.py
 │   └── scanner.py
 ├── tests/
 │   ├── test_cloudfront.py
 │   ├── test_cloudtrail.py
+│   ├── test_reporting.py
 │   ├── test_guardduty.py
 │   └── test_lambda_checks.py
+├── examples/
+│   ├── cloudsentinel-exceptions.json
+│   └── cloudsentinel-readonly-policy.json
 └── pyproject.toml
 ```
 
 ## Planned next steps
 
-1. Add historical scan comparison and documented exception handling.
-2. Expand test coverage for permission failures, pagination, and uncommon resource-policy shapes.
-3. Refine framework mappings and scoring after the check catalog is established.
+1. Expand test coverage for permission failures, pagination, and uncommon resource-policy shapes.
+2. Refine framework mappings and scoring after the check catalog is established.
 
 ## License
 
