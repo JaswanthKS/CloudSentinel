@@ -49,6 +49,16 @@ def run_scan(profile: str | None = None, region: str | None = None, key_age_days
         report.add_error("cloudtrail", "initialize", exc.__class__.__name__)
 
     try:
+        scan_guardduty(session.client("guardduty", region_name=scan_region), report, region=scan_region)
+    except (BotoCoreError, ClientError) as exc:
+        report.add_error("guardduty", "initialize", exc.__class__.__name__)
+
+    try:
+        scan_securityhub(session.client("securityhub", region_name=scan_region), report, region=scan_region)
+    except (BotoCoreError, ClientError) as exc:
+        report.add_error("securityhub", "initialize", exc.__class__.__name__)
+
+    try:
         ec2 = session.client("ec2", region_name=scan_region)
         scan_security_groups(ec2, report, region=scan_region)
         scan_instances(ec2, report, region=scan_region)
