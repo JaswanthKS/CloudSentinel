@@ -54,7 +54,7 @@ class ScanReport:
     def to_dict(self) -> dict[str, Any]:
         counts = {severity: sum(f.severity == severity for f in self.findings) for severity in SEVERITIES}
         return {
-            "tool": {"name": "CloudSentinel", "version": "0.5.0"},
+            "tool": {"name": "CloudSentinel", "version": "0.5.1"},
             "account_id": self.account_id,
             "started_at": self.started_at,
             "completed_at": datetime.now(timezone.utc).isoformat(),

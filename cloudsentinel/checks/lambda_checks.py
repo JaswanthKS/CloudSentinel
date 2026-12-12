@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fnmatch
 import json
 
 from botocore.exceptions import ClientError
@@ -16,18 +17,37 @@ def _allows_public_invoke(policy_text: str) -> bool:
         policy = json.loads(policy_text)
     except (TypeError, json.JSONDecodeError):
         return False
+    if not isinstance(policy, dict):
+        return False
+
     statements = policy.get("Statement", [])
     if isinstance(statements, dict):
         statements = [statements]
+    if not isinstance(statements, list):
+        return False
+
+    invoke_targets = {"lambda:invokefunction", "lambda:invokefunctionurl"}
     for statement in statements:
+        if not isinstance(statement, dict):
+            continue
         principal = statement.get("Principal")
-        action = statement.get("Action", [])
-        actions = [action] if isinstance(action, str) else action
+        actions = statement.get("Action", [])
+        if isinstance(actions, str):
+            actions = [actions]
+        if not isinstance(actions, list):
+            continue
         public_principal = principal == "*" or (
             isinstance(principal, dict)
-            and any(value == "*" or (isinstance(value, list) and "*" in value) for value in principal.values())
+            and any(
+                value == "*" or (isinstance(value, list) and "*" in value)
+                for value in principal.values()
+            )
         )
-        invoke_action = any(a in {"*", "lambda:*", "lambda:InvokeFunction", "lambda:InvokeFunctionUrl"} for a in actions)
+        invoke_action = any(
+            isinstance(action, str)
+            and any(fnmatch.fnmatchcase(target, action.casefold()) for target in invoke_targets)
+            for action in actions
+        )
         if statement.get("Effect") == "Allow" and public_principal and invoke_action and not statement.get("Condition"):
             return True
     return False

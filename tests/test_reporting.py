@@ -78,6 +78,19 @@ class ReportingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "wildcards"):
                 load_exceptions(path)
 
+    def test_load_exceptions_rejects_compact_non_yyyy_mm_dd_expiry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "exceptions.json"
+            path.write_text(json.dumps({"exceptions": [{
+                "check_id": "S3_VERSIONING",
+                "resource": "example-bucket",
+                "reason": "Reviewed exception.",
+                "expires_on": "20270101",
+            }]}), encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
+                load_exceptions(path)
+
     def test_apply_exceptions_marks_matches_and_reports_expired_or_stale_entries(self):
         report = {
             "findings": [{

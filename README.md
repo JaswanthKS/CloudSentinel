@@ -112,7 +112,7 @@ cloudsentinel/
 
 ## Planned next steps
 
-1. Expand test coverage for permission failures, pagination, and uncommon resource-policy shapes.
+1. Continue expanding coverage for remaining service permission failures and paginated inventories.
 2. Refine framework mappings and scoring after the check catalog is established.
 
 ## License

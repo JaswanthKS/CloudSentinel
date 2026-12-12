@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import Mock
 
@@ -10,9 +11,21 @@ class LambdaCheckTests(unittest.TestCase):
         policy = '{"Statement":{"Effect":"Allow","Principal":"*","Action":"lambda:InvokeFunction"}}'
         self.assertTrue(_allows_public_invoke(policy))
 
+    def test_detects_wildcards_in_action_and_aws_principal_list(self):
+        policy = json.dumps({"Statement": [
+            {"Effect": "Deny", "Principal": "*", "Action": "lambda:*"},
+            {"Effect": "Allow", "Principal": {"AWS": ["*"]}, "Action": ["lambda:InvokeFunction*"]},
+        ]})
+        self.assertTrue(_allows_public_invoke(policy))
+
     def test_does_not_classify_condition_restricted_statement_as_public(self):
         policy = '{"Statement":{"Effect":"Allow","Principal":"*","Action":"lambda:InvokeFunction","Condition":{"StringEquals":{"AWS:SourceAccount":"123456789012"}}}}'
         self.assertFalse(_allows_public_invoke(policy))
+
+    def test_ignores_malformed_or_unexpected_policy_shapes(self):
+        for policy in ("not-json", "[]", '{"Statement":"invalid"}', '{"Statement":[null]}'):
+            with self.subTest(policy=policy):
+                self.assertFalse(_allows_public_invoke(policy))
 
     def test_flags_public_policy_and_unauthenticated_function_url(self):
         paginator = Mock()
