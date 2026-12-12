@@ -32,6 +32,9 @@ _STATIC_MAPPINGS: dict[str, list[dict[str, str]]] = {
     "S3_VERSIONING": [
         _mapping("S3.14", "direct", "Checks whether bucket versioning is enabled.")
     ],
+    "LAMBDA_PUBLIC_INVOKE": [
+        _mapping("Lambda.1", "partial", "Checks wildcard-principal invoke statements without conditions; it does not evaluate every Lambda policy form.")
+    ],
     "CLOUDFRONT_VIEWER_HTTPS": [
         _mapping("CloudFront.3", "partial", "Checks viewer protocol policy; it does not evaluate every path covered by the control.")
     ],
