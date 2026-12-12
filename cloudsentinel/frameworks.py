@@ -15,6 +15,7 @@ def _mapping(control_id: str, coverage: str, scope_note: str) -> dict[str, str]:
         "coverage": coverage,
         "scope_note": scope_note,
         "source_url": AWS_SECURITY_HUB_CONTROL_REFERENCE,
+        "reference_checked_on": "2026-12-12",
     }
 
 
