@@ -1,6 +1,6 @@
 # CloudSentinel
 
-CloudSentinel is an educational, read-only AWS security posture scanner. Version 0.5.0 checks selected controls for IAM, S3, CloudFront, Lambda, CloudTrail, GuardDuty, Security Hub, and EC2/VPC, then writes a JSON report.
+CloudSentinel is an educational, read-only AWS security posture scanner. Version 0.6.0 checks selected controls for IAM, S3, CloudFront, Lambda, CloudTrail, GuardDuty, Security Hub, and EC2/VPC, then writes a JSON report.
 
 ## Current checks
 
@@ -67,9 +67,26 @@ The unit tests use mocked service responses and do not contact AWS.
 python -m unittest discover -s tests -v
 ```
 
+## Control mappings
+
+Mappings cite the current [AWS Security Hub CSPM control reference](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-controls-reference.html). Each mapping in a finding includes a control ID, a `direct` or `partial` coverage label, a scope note, and its source URL. Partial mappings describe limited overlap; they do not claim that CloudSentinel implements the entire AWS control. A missing mapping means no direct relationship is asserted. The IAM access-key mapping is emitted only when the threshold is 90 days, and EC2 security-group mappings are emitted only for public SSH or RDP ingress.
+
+| CloudSentinel check | AWS Security Hub CSPM control | Coverage |
+| --- | --- | --- |
+| Root MFA / IAM user MFA / 90-day access-key age | IAM.9 / IAM.19 / IAM.3 | Direct |
+| S3 bucket public-access settings / versioning | S3.1 / S3.14 | Partial / direct |
+| Public Lambda invoke policy | Lambda.1 | Partial |
+| CloudFront viewer HTTPS / origin HTTPS / logging / minimum TLS | CloudFront.3 / .9 / .5 / .15 | Partial / direct / direct / partial |
+| CloudTrail presence, multi-Region, delivery / log validation | CloudTrail.1 / .4 | Partial / direct |
+| GuardDuty detector enabled | GuardDuty.1 | Direct |
+| Public EC2 IPv4 / attached EBS encryption / VPC flow logs | EC2.9 / .3 / .6 | Direct / direct / partial |
+| Public security-group SSH or RDP ingress | EC2.13 / .14 | Direct for exact ports; partial for wider ranges |
+
 ## Report
 
-The JSON includes account ID, finding evidence, severity counts, checks that passed, API errors, a completion time, and the project's score. Reports can include a `comparison` section when `--baseline` is supplied and exact-resource exception annotations when `--exceptions` is supplied. Review findings against intended architecture before changing a resource. CloudFront-backed public data, for example, may be intentionally accessible through a distribution while the S3 origin remains private.
+The JSON includes account ID, finding evidence, severity counts, checks that passed, API errors, completion time, the score model, and the project's heuristic score. Findings include `control_mappings` when a documented Security Hub relationship applies. Reports can also include a `comparison` section when `--baseline` is supplied and exact-resource exception annotations when `--exceptions` is supplied.
+
+The score starts at 100 and subtracts 12 points per CRITICAL finding, 8 per HIGH, 4 per MEDIUM, 1 per LOW, and 0 per INFO finding. Passed checks do not dilute findings. The score is unavailable when a scan has API errors or no checks complete. It is a project heuristic, not an AWS or compliance score. Review findings against intended architecture before changing a resource. CloudFront-backed public data, for example, may be intentionally accessible through a distribution while the S3 origin remains private.
 
 ## Safety and limitations
 

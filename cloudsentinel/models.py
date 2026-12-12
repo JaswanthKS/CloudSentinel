@@ -4,8 +4,11 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from cloudsentinel.frameworks import controls_for
+
 
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
+SCORE_DEDUCTIONS = {"CRITICAL": 12, "HIGH": 8, "MEDIUM": 4, "LOW": 1, "INFO": 0}
 
 
 @dataclass
@@ -44,25 +47,34 @@ class ScanReport:
 
     @property
     def score(self) -> int | None:
-        total = len(self.findings) + len(self.passed_checks)
-        if not total:
+        if self.errors or not (self.findings or self.passed_checks):
             return None
-        weights = {"CRITICAL": 10, "HIGH": 6, "MEDIUM": 3, "LOW": 1, "INFO": 0}
-        deductions = sum(weights.get(f.severity, 0) for f in self.findings)
-        return max(0, round(100 * (1 - deductions / (total * 10))))
+        deductions = sum(SCORE_DEDUCTIONS.get(f.severity, 0) for f in self.findings)
+        return max(0, 100 - deductions)
 
     def to_dict(self) -> dict[str, Any]:
         counts = {severity: sum(f.severity == severity for f in self.findings) for severity in SEVERITIES}
         return {
-            "tool": {"name": "CloudSentinel", "version": "0.5.1"},
+            "tool": {"name": "CloudSentinel", "version": "0.6.0"},
             "account_id": self.account_id,
             "started_at": self.started_at,
             "completed_at": datetime.now(timezone.utc).isoformat(),
             "score": self.score,
             "coverage": {"checks_passed": len(self.passed_checks), "findings": len(self.findings), "errors": len(self.errors)},
             "severity_counts": counts,
-            "findings": [f.to_dict() for f in self.findings],
+            "findings": [
+                {
+                    **asdict(finding),
+                    "control_mappings": controls_for(finding.check_id, finding.evidence),
+                }
+                for finding in self.findings
+            ],
             "passed_checks": self.passed_checks,
             "errors": self.errors,
-            "score_note": "Exploratory project score based on checks completed. It is not a compliance certification or an AWS Security Hub score.",
+            "score_model": {
+                "name": "CloudSentinel finding penalty v1",
+                "deductions": SCORE_DEDUCTIONS,
+                "errors_make_score_unavailable": True,
+            },
+            "score_note": "Project heuristic: start at 100 and subtract the documented points per finding. Passed checks do not dilute findings. The score is unavailable when checks fail or no checks complete; it is not a compliance certification or an AWS Security Hub score.",
         }
