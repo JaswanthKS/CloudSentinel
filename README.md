@@ -10,7 +10,7 @@ CloudSentinel is an educational, read-only AWS security posture scanner. The cur
 | S3 | Bucket-level public access blocks, public bucket policy classification, default encryption, versioning |
 | CloudFront | Viewer HTTPS policy, custom origin protocol, access logging, minimum TLS for custom domains |
 | Lambda | Unconditional wildcard invoke grants, function URL authentication |
-| CloudTrail | Trail presence, active logging, multi-region setting, log-file validation |
+| CloudTrail | Trail presence, active logging, multi-region setting, log-file validation |\n| GuardDuty | Detector presence and status, active high-severity findings summary |\n| Security Hub | Hub status, active high-severity findings summary |
 | EC2/VPC | Internet-open security-group ingress, public IPv4 indicators, EBS encryption, default VPC presence, VPC Flow Logs |
 
 The scanner does not retrieve S3 object contents, secret values, or access-key secret material. It does not modify AWS resources. The score is a simple project metric and is not an AWS or compliance score. A scan with API permission errors is incomplete, so inspect `errors` before relying on its score.
@@ -25,7 +25,7 @@ source .venv/bin/activate       # Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -e .
 ```
 
-Use an AWS identity with only the read permissions needed for the checks. The scanner calls STS `GetCallerIdentity` (which does not require an allow permission); S3 `ListAllMyBuckets`, `GetBucketLocation`, `GetBucketPublicAccessBlock`, `GetBucketPolicyStatus`, `GetEncryptionConfiguration`, and `GetBucketVersioning`; IAM `GetAccountSummary`, `ListUsers`, `ListMFADevices`, and `ListAccessKeys`; CloudFront `ListDistributions`; Lambda `ListFunctions`, `GetPolicy`, and `GetFunctionUrlConfig`; CloudTrail `DescribeTrails` and `GetTrailStatus`; EC2 `DescribeSecurityGroups`, `DescribeInstances`, `DescribeVolumes`, `DescribeVpcs`, and `DescribeFlowLogs`.
+Use an AWS identity with only the read permissions needed for the checks. The scanner calls STS `GetCallerIdentity` (which does not require an allow permission); S3 `ListAllMyBuckets`, `GetBucketLocation`, `GetBucketPublicAccessBlock`, `GetBucketPolicyStatus`, `GetEncryptionConfiguration`, and `GetBucketVersioning`; IAM `GetAccountSummary`, `ListUsers`, `ListMFADevices`, and `ListAccessKeys`; CloudFront `ListDistributions`; Lambda `ListFunctions`, `GetPolicy`, and `GetFunctionUrlConfig`; CloudTrail `DescribeTrails` and `GetTrailStatus`; EC2 `DescribeSecurityGroups`, `DescribeInstances`, `DescribeVolumes`, `DescribeVpcs`, and `DescribeFlowLogs`; GuardDuty `ListDetectors`, `GetDetector`, `ListFindings`, and `GetFindings`; Security Hub `DescribeHub` and `GetFindings`.
 
 ### Example IAM policy
 
@@ -65,7 +65,7 @@ The JSON includes account ID, finding evidence, severity counts, checks that pas
 
 - Read-only API calls are used by the current scanner modules.
 - AWS API permissions determine coverage. Access denied responses are recorded as errors.
-- The scanner inspects S3 and IAM account-wide, CloudFront distributions globally, and Lambda, CloudTrail, and EC2/VPC in the selected region only. It does not yet inspect GuardDuty or Security Hub.
+- The scanner inspects S3 and IAM account-wide, CloudFront distributions globally, and Lambda, CloudTrail, GuardDuty, Security Hub, and EC2/VPC in the selected region only.
 - A bucket policy public classification and the account/bucket Block Public Access settings are separate controls. Review both findings and your intended access path.
 - Framework names are pointers for future mapping work. This initial version has not been independently certified against a benchmark.
 
