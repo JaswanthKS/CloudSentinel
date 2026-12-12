@@ -73,7 +73,7 @@ class ReportingTests(unittest.TestCase):
             entries = load_exceptions(path)
             self.assertEqual(entries[0]["check_id"], "S3_VERSIONING")
             path.write_text(json.dumps({"exceptions": [{
-                "check_id": "*", "resource": "*", "reason": "Too broad", "expires_on": "2027-03-31",
+                "check_id": "S3_VERSIONING", "resource": "bucket*", "reason": "Too broad", "expires_on": "2027-03-31",
             }]}), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "wildcards"):
                 load_exceptions(path)
