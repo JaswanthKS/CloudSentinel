@@ -1,18 +1,17 @@
 # CloudSentinel
 
-CloudSentinel is an educational, read-only AWS security posture scanner. The initial version checks selected IAM identity controls and S3 bucket settings, then writes a JSON report.
+CloudSentinel is an educational, read-only AWS security posture scanner. The current version checks selected controls for IAM, S3, CloudFront, Lambda, CloudTrail, and EC2/VPC, then writes a JSON report.
 
 ## Current checks
 
-| Check ID | What it inspects | Initial severity |
-| --- | --- | --- |
-| `IAM_ROOT_MFA` | Root account MFA status | Critical when missing |
-| `IAM_USER_MFA` | MFA device attached to IAM users | High when missing |
-| `IAM_ACCESS_KEY_AGE` | Active IAM access keys at or above a configurable age | Medium |
-| `S3_PUBLIC_ACCESS_BLOCK` | Four bucket-level S3 Block Public Access settings | High when incomplete |
-| `S3_POLICY_PUBLIC` | AWS's bucket-policy public classification | Critical when public |
-| `S3_ENCRYPTION` | Default S3 server-side encryption configuration | Medium when missing |
-| `S3_VERSIONING` | S3 bucket versioning | Low when disabled |
+| Service | Checks |
+| --- | --- |
+| IAM | Root MFA, IAM user MFA, age of active user access keys |
+| S3 | Bucket-level public access blocks, public bucket policy classification, default encryption, versioning |
+| CloudFront | Viewer HTTPS policy, custom origin protocol, access logging, minimum TLS for custom domains |
+| Lambda | Unconditional wildcard invoke grants, function URL authentication |
+| CloudTrail | Trail presence, active logging, multi-region setting, log-file validation |
+| EC2/VPC | Internet-open security-group ingress, public IPv4 indicators, EBS encryption, default VPC presence, VPC Flow Logs |
 
 The scanner does not retrieve S3 object contents, secret values, or access-key secret material. It does not modify AWS resources. The score is a simple project metric and is not an AWS or compliance score. A scan with API permission errors is incomplete, so inspect `errors` before relying on its score.
 
@@ -26,7 +25,7 @@ source .venv/bin/activate       # Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -e .
 ```
 
-Use an AWS identity with only the read permissions needed for the checks. The scanner calls STS `GetCallerIdentity`; S3 `ListAllMyBuckets`, `GetBucketLocation`, `GetPublicAccessBlock`, `GetBucketPolicyStatus`, `GetEncryptionConfiguration`, and `GetBucketVersioning`; IAM `GetAccountSummary`, `ListUsers`, `ListMFADevices`, and `ListAccessKeys`.
+Use an AWS identity with only the read permissions needed for the checks. The scanner calls STS `GetCallerIdentity`; S3 `ListAllMyBuckets`, `GetBucketLocation`, `GetPublicAccessBlock`, `GetBucketPolicyStatus`, `GetEncryptionConfiguration`, and `GetBucketVersioning`; IAM `GetAccountSummary`, `ListUsers`, `ListMFADevices`, and `ListAccessKeys`; CloudFront `ListDistributions`; Lambda `ListFunctions`, `GetPolicy`, and `GetFunctionUrlConfig`; CloudTrail `DescribeTrails` and `GetTrailStatus`; EC2 `DescribeSecurityGroups`, `DescribeInstances`, `DescribeVolumes`, `DescribeVpcs`, and `DescribeFlowLogs`.
 
 Run with your configured default credentials:
 
@@ -46,6 +45,14 @@ Change the age threshold for active access keys:
 cloudsentinel scan --key-age-days 120
 ```
 
+## Run tests
+
+The unit tests use mocked service responses and do not contact AWS.
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Report
 
 The JSON includes account ID, finding evidence, severity counts, checks that passed, API errors, a completion time, and the project's score. Review findings against intended architecture before changing a resource. CloudFront-backed public data, for example, may be intentionally accessible through a distribution while the S3 origin remains private.
@@ -54,7 +61,7 @@ The JSON includes account ID, finding evidence, severity counts, checks that pas
 
 - Read-only API calls are used by the current scanner modules.
 - AWS API permissions determine coverage. Access denied responses are recorded as errors.
-- The first version scans S3 bucket settings and IAM identities only. It does not yet inspect CloudFront, Lambda, EC2/VPC, CloudTrail, GuardDuty, or Security Hub.
+- The scanner inspects S3 and IAM account-wide, CloudFront distributions globally, and Lambda, CloudTrail, and EC2/VPC in the selected region only. It does not yet inspect GuardDuty or Security Hub.
 - A bucket policy public classification and the account/bucket Block Public Access settings are separate controls. Review both findings and your intended access path.
 - Framework names are pointers for future mapping work. This initial version has not been independently certified against a benchmark.
 
@@ -64,22 +71,29 @@ The JSON includes account ID, finding evidence, severity counts, checks that pas
 cloudsentinel/
 ├── cloudsentinel/
 │   ├── checks/
+│   │   ├── cloudfront.py
+│   │   ├── cloudtrail.py
+│   │   ├── ec2.py
 │   │   ├── iam.py
+│   │   ├── lambda_checks.py
 │   │   └── s3.py
 │   ├── cli.py
 │   ├── models.py
 │   └── scanner.py
+├── tests/
+│   ├── test_cloudfront.py
+│   ├── test_cloudtrail.py
+│   └── test_lambda_checks.py
 └── pyproject.toml
 ```
 
 ## Planned next steps
 
-1. Add unit tests using mocked AWS APIs, including permission failures and edge cases.
-2. Add CloudFront, Lambda and CloudTrail checks.
-3. Add historical scan comparison and documented exception handling.
+1. Add GuardDuty and Security Hub checks.
+2. Add historical scan comparison and documented exception handling.
+3. Expand test coverage for permission failures and uncommon resource-policy shapes.
 4. Refine framework mappings and scoring after the check catalog is established.
 
 ## License
 
 MIT. See `LICENSE`.
-

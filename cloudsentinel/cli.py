@@ -24,7 +24,7 @@ def scan(
     output: Path = typer.Option(Path("cloudsentinel-report.json"), "--output", "-o", help="Path for the JSON report."),
     key_age_days: int = typer.Option(90, "--key-age-days", min=1, help="Report active IAM access keys at least this old."),
 ) -> None:
-    """Run the current S3 and IAM checks and write a JSON report."""
+    """Run read-only checks for IAM, S3, CloudFront, Lambda, CloudTrail, and EC2/VPC."""
     console.print(f"[bold cyan]CloudSentinel[/bold cyan] v{__version__}  [dim]read-only scan[/dim]")
     try:
         report = run_scan(profile=profile, region=region, key_age_days=key_age_days)
