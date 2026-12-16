@@ -13,7 +13,7 @@ def client_error(code, operation):
 
 def configured_client():
     client = Mock()
-    client.list_buckets.return_value = {"Buckets": [{"Name": "demo"}]}
+    client.get_paginator.return_value.paginate.return_value = [{"Buckets": [{"Name": "demo"}]}]
     client.get_bucket_location.return_value = {"LocationConstraint": None}
     client.get_public_access_block.return_value = {
         "PublicAccessBlockConfiguration": {
@@ -30,6 +30,37 @@ def configured_client():
 
 
 class S3CheckTests(unittest.TestCase):
+    def test_scans_all_bucket_pages(self):
+        client = configured_client()
+        pages = client.get_paginator.return_value.paginate
+        pages.return_value = [{"Buckets": [{"Name": "first"}]}, {}, {"Buckets": [{"Name": "last"}]}]
+        report = ScanReport.start("123456789012")
+
+        scan_s3(client, report)
+
+        client.get_paginator.assert_called_once_with("list_buckets")
+        pages.assert_called_once_with(PaginationConfig={"PageSize": 1000})
+        self.assertEqual([c.kwargs["Bucket"] for c in client.get_bucket_versioning.call_args_list],
+                         ["first", "last"])
+        self.assertEqual(report.score, 100)
+
+    def test_incomplete_inventory_is_unscored(self):
+        def denied_pages():
+            yield {"Buckets": [{"Name": "demo"}]}
+            raise client_error("AccessDenied", "ListBuckets")
+
+        client = configured_client()
+        client.get_paginator.return_value.paginate.return_value = denied_pages()
+        report = ScanReport.start("123456789012")
+
+        scan_s3(client, report)
+
+        self.assertEqual(report.errors, [
+            {"service": "s3", "operation": "ListBuckets", "message": "AccessDenied"}
+        ])
+        client.get_bucket_location.assert_not_called()
+        self.assertIsNone(report.score)
+
     def test_passes_bucket_with_all_controls(self):
         report = ScanReport.start("123456789012")
 
@@ -65,7 +96,7 @@ class S3CheckTests(unittest.TestCase):
 
     def test_records_access_denied_at_bucket_list_without_fabricating_findings(self):
         client = configured_client()
-        client.list_buckets.side_effect = client_error("AccessDenied", "ListBuckets")
+        client.get_paginator.return_value.paginate.side_effect = client_error("AccessDenied", "ListBuckets")
         report = ScanReport.start("123456789012")
 
         scan_s3(client, report)

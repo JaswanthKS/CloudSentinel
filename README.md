@@ -92,6 +92,7 @@ The score starts at 100 and subtracts 12 points per CRITICAL finding, 8 per HIGH
 
 - Read-only API calls are used by the current scanner modules.
 - AWS API permissions determine coverage. Access denied responses are recorded as errors.
+- S3 bucket and IAM user, MFA device, and access key inventories use Boto3 paginators. If a page fails, the scanner skips that incomplete inventory, records the error, and leaves the report unscored. Independent checks continue.
 - The scanner inspects S3 and IAM account-wide, CloudFront distributions globally, and Lambda, CloudTrail, GuardDuty, Security Hub, and EC2/VPC in the selected region only.
 - A bucket policy public classification and the account/bucket Block Public Access settings are separate controls. Review both findings and your intended access path.
 - Framework names are pointers for future mapping work. This initial version has not been independently certified against a benchmark.

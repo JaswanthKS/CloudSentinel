@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from cloudsentinel.models import Finding, ScanReport
 
 
-def _error_code(exc: ClientError) -> str:
+def _error_code(exc: BotoCoreError | ClientError) -> str:
+    if not isinstance(exc, ClientError):
+        return type(exc).__name__
     return str(exc.response.get("Error", {}).get("Code", "Unknown"))
 
 
@@ -24,13 +26,13 @@ def scan_iam(iam, report: ScanReport, key_age_days: int = 90) -> None:
                 "Enable MFA for the root user and protect the root credentials.",
                 {"account_mfa_enabled": summary.get("AccountMFAEnabled", 0)}, ["CIS AWS Foundations"],
             ))
-    except ClientError as exc:
+    except (BotoCoreError, ClientError) as exc:
         report.add_error("iam", "GetAccountSummary", _error_code(exc))
 
     try:
         paginator = iam.get_paginator("list_users")
         users = [user for page in paginator.paginate() for user in page.get("Users", [])]
-    except ClientError as exc:
+    except (BotoCoreError, ClientError) as exc:
         report.add_error("iam", "ListUsers", _error_code(exc))
         return
 
@@ -38,7 +40,8 @@ def scan_iam(iam, report: ScanReport, key_age_days: int = 90) -> None:
     for user in users:
         username = user["UserName"]
         try:
-            mfa_devices = iam.list_mfa_devices(UserName=username).get("MFADevices", [])
+            pages = iam.get_paginator("list_mfa_devices").paginate(UserName=username)
+            mfa_devices = [item for page in pages for item in page.get("MFADevices", [])]
             if mfa_devices:
                 report.add_pass("IAM_USER_MFA", "IAM user has MFA configured", username)
             else:
@@ -49,11 +52,12 @@ def scan_iam(iam, report: ScanReport, key_age_days: int = 90) -> None:
                     {"user_created": user.get("CreateDate", "").isoformat() if user.get("CreateDate") else None},
                     ["CIS AWS Foundations"],
                 ))
-        except ClientError as exc:
+        except (BotoCoreError, ClientError) as exc:
             report.add_error("iam", f"ListMFADevices:{username}", _error_code(exc))
 
         try:
-            keys = iam.list_access_keys(UserName=username).get("AccessKeyMetadata", [])
+            pages = iam.get_paginator("list_access_keys").paginate(UserName=username)
+            keys = [item for page in pages for item in page.get("AccessKeyMetadata", [])]
             for key in keys:
                 if key.get("Status") != "Active":
                     continue
@@ -69,5 +73,5 @@ def scan_iam(iam, report: ScanReport, key_age_days: int = 90) -> None:
                     ))
                 else:
                     report.add_pass("IAM_ACCESS_KEY_AGE", "Active access key is below the age threshold", f"{username}:{key['AccessKeyId'][-4:]}")
-        except ClientError as exc:
+        except (BotoCoreError, ClientError) as exc:
             report.add_error("iam", f"ListAccessKeys:{username}", _error_code(exc))
