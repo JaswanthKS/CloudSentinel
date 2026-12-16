@@ -139,6 +139,8 @@ Mappings cite the current [AWS Security Hub CSPM control reference](https://docs
 | Public security-group SSH or RDP ingress | EC2.13 / .14 | Direct for exact ports, partial for wider ranges |
 
 
+S3 bucket listings and IAM user, MFA device and access key listings use Boto3 paginators. If a page fails, the scanner skips that incomplete inventory, records an error and continues independent checks.
+
 ## Explore the code
 
 - [CLI](cloudsentinel/cli.py) and [scan orchestration](cloudsentinel/scanner.py)

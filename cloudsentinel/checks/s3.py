@@ -1,19 +1,22 @@
 from __future__ import annotations
 
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from cloudsentinel.models import Finding, ScanReport
 
 
-def _error_code(exc: ClientError) -> str:
+def _error_code(exc: BotoCoreError | ClientError) -> str:
+    if not isinstance(exc, ClientError):
+        return type(exc).__name__
     return str(exc.response.get("Error", {}).get("Code", "Unknown"))
 
 
 def scan_s3(s3, report: ScanReport) -> None:
     """Inspect S3 bucket controls. This function only calls read APIs."""
     try:
-        buckets = s3.list_buckets().get("Buckets", [])
-    except ClientError as exc:
+        pages = s3.get_paginator("list_buckets").paginate(PaginationConfig={"PageSize": 1000})
+        buckets = [bucket for page in pages for bucket in page.get("Buckets", [])]
+    except (BotoCoreError, ClientError) as exc:
         report.add_error("s3", "ListBuckets", _error_code(exc))
         return
 
@@ -23,7 +26,7 @@ def scan_s3(s3, report: ScanReport) -> None:
         try:
             location = s3.get_bucket_location(Bucket=name).get("LocationConstraint")
             region = location or "us-east-1"
-        except ClientError as exc:
+        except (BotoCoreError, ClientError) as exc:
             report.add_error("s3", f"GetBucketLocation:{name}", _error_code(exc))
 
         try:
@@ -41,7 +44,7 @@ def scan_s3(s3, report: ScanReport) -> None:
                     {k: bool(config.get(k, False)) for k in ("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets")},
                     ["CIS AWS Foundations"],
                 ))
-        except ClientError as exc:
+        except (BotoCoreError, ClientError) as exc:
             code = _error_code(exc)
             if code in {"NoSuchPublicAccessBlockConfiguration", "NoSuchPublicAccessBlockConfigurationException"}:
                 report.findings.append(Finding(
@@ -64,7 +67,7 @@ def scan_s3(s3, report: ScanReport) -> None:
                 ))
             else:
                 report.add_pass("S3_POLICY_PUBLIC", "Bucket policy is not classified as public", name)
-        except ClientError as exc:
+        except (BotoCoreError, ClientError) as exc:
             code = _error_code(exc)
             if code in {"NoSuchBucketPolicy", "NoSuchBucketPolicyException"}:
                 report.add_pass("S3_POLICY_PUBLIC", "No bucket policy is attached", name)
@@ -74,7 +77,7 @@ def scan_s3(s3, report: ScanReport) -> None:
         try:
             s3.get_bucket_encryption(Bucket=name)
             report.add_pass("S3_ENCRYPTION", "Default bucket encryption is configured", name)
-        except ClientError as exc:
+        except (BotoCoreError, ClientError) as exc:
             code = _error_code(exc)
             if code in {"ServerSideEncryptionConfigurationNotFoundError", "NoSuchEncryptionConfiguration"}:
                 report.findings.append(Finding(
@@ -97,5 +100,5 @@ def scan_s3(s3, report: ScanReport) -> None:
                     "Enable versioning where recovery requirements and storage costs support it.",
                     {"status": status or "Disabled"}, ["CIS AWS Foundations"],
                 ))
-        except ClientError as exc:
+        except (BotoCoreError, ClientError) as exc:
             report.add_error("s3", f"GetBucketVersioning:{name}", _error_code(exc))
