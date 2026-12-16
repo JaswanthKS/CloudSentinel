@@ -1,6 +1,6 @@
 # CloudSentinel
 
-**Read-only AWS security posture scanner for the command line** · v0.6.0 · Python 3.10+ · [MIT license](LICENSE)
+**Read-only AWS security posture scanner for the command line** · v0.7.0 · Python 3.10+ · [MIT license](LICENSE)
 
 CloudSentinel uses Boto3 to review an AWS account for issues such as missing MFA, public S3 bucket policies and unencrypted EBS volumes. It prints a severity summary and writes a JSON report with evidence, remediation guidance and selected AWS Security Hub control references.
 
@@ -108,18 +108,34 @@ The `exception_summary` counts matched, expired and stale entries. Exceptions an
 
 ## Coverage
 
+**53 distinct finding types across 12 service groups.** The count excludes inventory-only passes. The number of checks that run depends on permissions, available resources and applicable settings.
+
+**Upgrading from 0.6.0?** Review the [updated read-only policy](examples/cloudsentinel-readonly-policy.json) before scanning. New reads include IAM password policy, S3 ownership and access logging, regional EBS defaults, RDS, KMS, Secrets Manager and AWS Config. Replace both the region conditions and the region in the KMS key ARN. Missing permissions can make a scan incomplete and its score unavailable. Create a fresh baseline after upgrading because new checks can flag existing configurations.
+
 IAM and S3 checks run account-wide. CloudFront checks cover global distributions. The remaining checks run in one selected region per invocation.
 
 | Service | Checks |
 | --- | --- |
-| IAM | Root MFA, IAM user MFA, age of active user access keys |
-| S3 | Bucket-level public access blocks, public bucket policy classification, default encryption, versioning |
-| CloudFront | Viewer HTTPS policy, custom origin protocol, access logging, minimum TLS for custom domains |
-| Lambda | Unconditional wildcard invoke grants, function URL authentication |
-| CloudTrail | Trail presence, active logging, multi-region setting, log-file validation |
-| GuardDuty | Detector presence and status, active high-severity findings summary |
-| Security Hub | Hub status, active high-severity findings summary |
-| EC2/VPC | Internet-open security-group ingress, public IPv4 indicators, EBS encryption, default VPC presence, VPC Flow Logs |
+| IAM (11) | Root MFA and root access keys, user MFA and active key age, custom password policy, minimum length, reuse prevention, uppercase, lowercase, numbers and symbols |
+| S3 (6) | Bucket public access blocks, policy status, default encryption, versioning, object ownership and server access logging |
+| CloudFront (4) | Viewer HTTPS policy, custom origin protocol, access logging, minimum TLS for custom domains |
+| Lambda (2) | Unconditional wildcard invoke grants, function URL authentication |
+| CloudTrail (4) | Trail presence, active logging, multi-region setting, log-file validation |
+| GuardDuty (3) | Detector presence and status, active high-severity findings summary |
+| Security Hub (2) | Hub status, active high-severity findings summary |
+| EC2/VPC (7) | Public ingress, public IPv4, EBS volume encryption, default VPC, flow logs, IMDSv2 and regional EBS encryption defaults |
+| RDS (9) | Instance public addressing, Multi-AZ and minor upgrades, plus encryption, backup retention and deletion protection for standalone instances and clusters |
+| KMS (1) | Automatic rotation for eligible customer managed keys |
+| Secrets Manager (1) | Automatic rotation flag on primary secrets |
+| AWS Config (3) | Customer-managed recording, last recorder status and delivery channel presence |
+
+### Interpreting the new checks
+
+- The IAM password checks use project targets of 14 characters and 24 prior passwords. Review these preferences against your own policy. An absent custom policy produces one finding. It does not imply that IAM has no password requirements.
+- The RDS retention target is seven days. Cluster members inherit storage checks from their cluster. Public addressing alone does not establish reachability. Multi-AZ and automatic upgrades are review points that depend on workload requirements.
+- KMS checks skip disabled keys, replicas, imported material, custom key stores, asymmetric keys and AWS managed keys. Secrets Manager checks configuration only. CloudSentinel never calls GetSecretValue. Reports contain secret names, so protect them like other resource identifiers.
+- A pending AWS Config status is neither a success nor a failure. Delivery channel presence does not prove successful delivery. S3 server access logging is separate from CloudTrail data events.
+- These new checks have no automatic compliance certification or unverified control mappings. Review evidence and remediation before making changes.
 
 CloudSentinel reads configuration and finding metadata. It does not modify AWS resources, download S3 objects or retrieve secret access keys. S3 public access checks cover bucket settings and policy status. Review account-level settings separately.
 
@@ -139,7 +155,7 @@ Mappings cite the current [AWS Security Hub CSPM control reference](https://docs
 | Public security-group SSH or RDP ingress | EC2.13 / .14 | Direct for exact ports, partial for wider ranges |
 
 
-S3 bucket listings and IAM user, MFA device and access key listings use Boto3 paginators. If a page fails, the scanner skips that incomplete inventory, records an error and continues independent checks.
+RDS, KMS, Secrets Manager, S3 bucket and IAM user, MFA device and access key listings use Boto3 paginators. If a page fails, the scanner skips that incomplete inventory, records an error and continues independent checks.
 
 ## Explore the code
 
@@ -149,6 +165,6 @@ S3 bucket listings and IAM user, MFA device and access key listings use Boto3 pa
 
 ## Roadmap
 
-- Expand service coverage toward 50+ checks and test more partial failures.
+- Validate regional coverage and policy scope in a dedicated AWS test account.
 - Add PDF reports alongside JSON.
 - Package the CLI for Docker and automate testing with GitHub Actions.

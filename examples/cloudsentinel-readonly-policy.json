@@ -6,7 +6,8 @@
       "Effect": "Allow",
       "Action": [
         "iam:GetAccountSummary",
-        "iam:ListUsers"
+        "iam:ListUsers",
+        "iam:GetAccountPasswordPolicy"
       ],
       "Resource": "*"
     },
@@ -33,7 +34,9 @@
         "s3:GetBucketPublicAccessBlock",
         "s3:GetBucketPolicyStatus",
         "s3:GetEncryptionConfiguration",
-        "s3:GetBucketVersioning"
+        "s3:GetBucketVersioning",
+        "s3:GetBucketOwnershipControls",
+        "s3:GetBucketLogging"
       ],
       "Resource": "arn:aws:s3:::*",
       "Condition": {
@@ -103,7 +106,8 @@
         "ec2:DescribeInstances",
         "ec2:DescribeVolumes",
         "ec2:DescribeVpcs",
-        "ec2:DescribeFlowLogs"
+        "ec2:DescribeFlowLogs",
+        "ec2:GetEbsEncryptionByDefault"
       ],
       "Resource": "*",
       "Condition": {
@@ -146,6 +150,38 @@
         "securityhub:GetFindings"
       ],
       "Resource": "arn:aws:securityhub:*:123456789012:hub/default",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Sid": "ReadRegionalSecurityMetadata",
+      "Effect": "Allow",
+      "Action": [
+        "rds:DescribeDBInstances",
+        "rds:DescribeDBClusters",
+        "kms:ListKeys",
+        "secretsmanager:ListSecrets",
+        "config:DescribeConfigurationRecorderStatus",
+        "config:DescribeDeliveryChannels"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Sid": "ReadKeyRotation",
+      "Effect": "Allow",
+      "Action": [
+        "kms:DescribeKey",
+        "kms:GetKeyRotationStatus"
+      ],
+      "Resource": "arn:aws:kms:us-east-1:123456789012:key/*",
       "Condition": {
         "StringEquals": {
           "aws:RequestedRegion": "us-east-1"

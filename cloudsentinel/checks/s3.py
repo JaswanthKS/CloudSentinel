@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from cloudsentinel.checks.common import check
 from cloudsentinel.models import Finding, ScanReport
 
 
@@ -25,10 +26,11 @@ def scan_s3(s3, report: ScanReport) -> None:
         region = "unknown"
         try:
             location = s3.get_bucket_location(Bucket=name).get("LocationConstraint")
-            region = location or "us-east-1"
+            region = "eu-west-1" if location == "EU" else location or "us-east-1"
         except (BotoCoreError, ClientError) as exc:
             report.add_error("s3", f"GetBucketLocation:{name}", _error_code(exc))
 
+        _bucket_controls(s3, report, name, region)
         try:
             config = s3.get_public_access_block(Bucket=name)["PublicAccessBlockConfiguration"]
             enabled = all(config.get(key, False) for key in (
@@ -102,3 +104,30 @@ def scan_s3(s3, report: ScanReport) -> None:
                 ))
         except (BotoCoreError, ClientError) as exc:
             report.add_error("s3", f"GetBucketVersioning:{name}", _error_code(exc))
+
+
+def _bucket_controls(s3, report, name, region):
+    try:
+        result = s3.get_bucket_ownership_controls(Bucket=name)
+        rules = result.get("OwnershipControls", {}).get("Rules", [])
+    except (BotoCoreError, ClientError) as exc:
+        if _error_code(exc) != "OwnershipControlsNotFoundError":
+            report.add_error("s3", f"GetBucketOwnershipControls:{name}", _error_code(exc))
+            rules = None
+        else:
+            rules = []
+    if rules is not None:
+        enforced = any(r.get("ObjectOwnership") == "BucketOwnerEnforced" for r in rules)
+        check(report, "S3_OWNER_ENFORCED", name, region, enforced,
+              "S3 bucket owner enforced object ownership", "LOW",
+              "Review ACL dependencies before switching to bucket owner enforced ownership.",
+              owner_enforced=enforced)
+    try:
+        logging = "LoggingEnabled" in s3.get_bucket_logging(Bucket=name)
+    except (BotoCoreError, ClientError) as exc:
+        report.add_error("s3", f"GetBucketLogging:{name}", _error_code(exc))
+    else:
+        check(report, "S3_ACCESS_LOGGING", name, region, logging,
+              "S3 server access logging", "LOW",
+              "Review audit coverage, including CloudTrail data events and log destination buckets.",
+              logging_enabled=logging)
