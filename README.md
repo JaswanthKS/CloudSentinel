@@ -1,8 +1,114 @@
 # CloudSentinel
 
-CloudSentinel is an educational, read-only AWS security posture scanner. Version 0.6.0 checks selected controls for IAM, S3, CloudFront, Lambda, CloudTrail, GuardDuty, Security Hub, and EC2/VPC, then writes a JSON report.
+**Read-only AWS security posture scanner for the command line** · v0.6.0 · Python 3.10+ · [MIT license](LICENSE)
 
-## Current checks
+CloudSentinel uses Boto3 to review an AWS account for issues such as missing MFA, public S3 bucket policies and unencrypted EBS volumes. It prints a severity summary and writes a JSON report with evidence, remediation guidance and selected AWS Security Hub control references.
+
+Use a previous report to see which findings appeared, disappeared or changed severity. Document accepted risks with expiring exceptions while keeping the original findings and score visible.
+
+## Quick start
+
+Clone the repository and create a virtual environment.
+
+```bash
+git clone https://github.com/JaswanthKS/CloudSentinel.git
+cd CloudSentinel
+python -m venv .venv
+```
+
+Activate it with `source .venv/bin/activate` on macOS or Linux, or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Then install the CLI and inspect the options.
+
+```bash
+python -m pip install -e .
+cloudsentinel --help
+```
+
+**Try it offline.** The unit tests use mocked service responses and require no AWS credentials.
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+### Run an authorized scan
+
+Review the [example read-only IAM policy](examples/cloudsentinel-readonly-policy.json). Replace the example account ID and region, review the resource scopes and use a dedicated identity with only the required permissions. The scanner calls STS to identify the account before running checks.
+
+With default Boto3 credentials, save a first report.
+
+```bash
+cloudsentinel --output reports/first.json
+```
+
+To use a named profile, replace `audit-readonly` with your profile name.
+
+```bash
+cloudsentinel --profile audit-readonly --region us-east-1 --output reports/assessment.json
+```
+
+| Option | Default or behavior |
+| --- | --- |
+| `--profile` | Standard Boto3 credential chain |
+| `--region` | Session region, then `us-east-1` |
+| `--output`, `-o` | `cloudsentinel-report.json` in the current directory. Existing files are overwritten. |
+| `--key-age-days` | Flag active IAM keys at least 90 days old. Minimum value is 1. |
+| `--baseline` | Optional previous JSON report for the same account |
+| `--exceptions` | Optional JSON file of expiring exceptions |
+
+## Read the report
+
+Check `errors` first. A scan can write a report and exit successfully even when individual AWS calls fail. Keep reports private because they include account IDs, resource names and configuration details.
+
+For example, if a bucket has versioning disabled and every other check passes, the report includes the following fields. This excerpt uses fictional data.
+
+```json
+{
+  "score": 99,
+  "findings": [
+    {
+      "check_id": "S3_VERSIONING",
+      "severity": "LOW",
+      "resource": "example-archive",
+      "region": "us-east-1",
+      "evidence": { "status": "Disabled" }
+    }
+  ],
+  "errors": []
+}
+```
+
+The score starts at 100 and stops at zero. Each critical finding deducts 12 points, high 8, medium 4, low 1 and informational 0. A scan with errors or no completed checks returns `null`. This project score does not establish compliance.
+
+### Compare scans and document exceptions
+
+Run again with the same account, region and permissions. Use a separate output file to preserve the baseline.
+
+```bash
+cloudsentinel --baseline reports/first.json --exceptions examples/cloudsentinel-exceptions.json --output reports/current.json
+```
+
+The `comparison` section groups findings by check ID, resource and region. It lists new and resolved findings, counts retained findings and records severity changes. A missing finding can also mean that coverage changed. Review both reports for errors before treating it as fixed.
+
+The [exception template](examples/cloudsentinel-exceptions.json) starts empty. Copy it to a private file and add entries like this one. Match the report's region exactly, including `null` for global findings.
+
+```json
+{
+  "exceptions": [
+    {
+      "check_id": "S3_VERSIONING",
+      "resource": "example-archive",
+      "region": "us-east-1",
+      "reason": "Temporary export bucket scheduled for removal",
+      "expires_on": "2027-01-31"
+    }
+  ]
+}
+```
+
+The `exception_summary` counts matched, expired and stale entries. Exceptions annotate findings without changing the score.
+
+## Coverage
+
+IAM and S3 checks run account-wide. CloudFront checks cover global distributions. The remaining checks run in one selected region per invocation.
 
 | Service | Checks |
 | --- | --- |
@@ -15,61 +121,11 @@ CloudSentinel is an educational, read-only AWS security posture scanner. Version
 | Security Hub | Hub status, active high-severity findings summary |
 | EC2/VPC | Internet-open security-group ingress, public IPv4 indicators, EBS encryption, default VPC presence, VPC Flow Logs |
 
-The scanner does not retrieve S3 object contents, secret values, or access-key secret material. It does not modify AWS resources. The score is a simple project metric and is not an AWS or compliance score. A scan with API permission errors is incomplete, so inspect `errors` before relying on its score.
-
-## Setup
-
-Requirements: Python 3.10 or newer and AWS CLI credentials configured through a profile, environment or an attached role.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate       # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -e .
-```
-
-Use an AWS identity with only the read permissions needed for the checks. The scanner calls STS `GetCallerIdentity` (which does not require an allow permission); S3 `ListAllMyBuckets`, `GetBucketLocation`, `GetBucketPublicAccessBlock`, `GetBucketPolicyStatus`, `GetEncryptionConfiguration`, and `GetBucketVersioning`; IAM `GetAccountSummary`, `ListUsers`, `ListMFADevices`, and `ListAccessKeys`; CloudFront `ListDistributions`; Lambda `ListFunctions`, `GetPolicy`, and `GetFunctionUrlConfig`; CloudTrail `DescribeTrails` and `GetTrailStatus`; EC2 `DescribeSecurityGroups`, `DescribeInstances`, `DescribeVolumes`, `DescribeVpcs`, and `DescribeFlowLogs`; GuardDuty `ListDetectors`, `GetDetector`, `ListFindings`, and `GetFindings`; Security Hub `DescribeHub` and `GetFindings`.
-
-### Example IAM policy
-
-The starter policy is in [`examples/cloudsentinel-readonly-policy.json`](examples/cloudsentinel-readonly-policy.json). Before using it, replace `123456789012` with your AWS account ID and change `us-east-1` if you scan another region. The policy grants no create, update, delete, or invoke actions. It scopes S3 bucket reads to buckets owned by the account and IAM user reads to that account; inventory APIs that require `Resource: "*"` are listed explicitly. Review the policy against the checks you enable and the AWS policy simulator before attaching it.
-
-Run with your configured default credentials:
-
-```bash
-cloudsentinel scan --output reports/assessment.json
-```
-
-Or select a named profile:
-
-```bash
-cloudsentinel scan --profile spacecuriosity-readonly --region us-east-1 --output reports/assessment.json
-```
-
-Compare with a prior report and annotate documented exceptions:
-  
-```bash
-cloudsentinel scan --baseline reports/previous.json --exceptions config/exceptions.json --output reports/current.json
-```
-
-Exception entries must use exact check IDs, resource identifiers, and regions, include a reason, and expire on a date in YYYY-MM-DD format. Active exceptions annotate matching findings; they do not remove findings from the report or change the score. Expired and stale exceptions are listed for review.
-
-Change the age threshold for active access keys:
-
-```bash
-cloudsentinel scan --key-age-days 120
-```
-
-## Run tests
-
-The unit tests use mocked service responses and do not contact AWS.
-
-```bash
-python -m unittest discover -s tests -v
-```
+CloudSentinel reads configuration and finding metadata. It does not modify AWS resources, download S3 objects or retrieve secret access keys. S3 public access checks cover bucket settings and policy status. Review account-level settings separately.
 
 ## Control mappings
 
-Mappings cite the current [AWS Security Hub CSPM control reference](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-controls-reference.html). Each mapping in a finding includes a control ID, a `direct` or `partial` coverage label, a scope note, and its source URL. Partial mappings describe limited overlap; they do not claim that CloudSentinel implements the entire AWS control. A missing mapping means no direct relationship is asserted. The IAM access-key mapping is emitted only when the threshold is 90 days, and EC2 security-group mappings are emitted only for public SSH or RDP ingress.
+Mappings cite the current [AWS Security Hub CSPM control reference](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-controls-reference.html). Each mapping in a finding includes a control ID, a `direct` or `partial` coverage label, a scope note, and its source URL. Partial mappings describe limited overlap. They do not claim that CloudSentinel implements the entire AWS control. A missing mapping means no direct relationship is asserted. The IAM access-key mapping is emitted only when the threshold is 90 days, and EC2 security-group mappings are emitted only for public SSH or RDP ingress.
 
 | CloudSentinel check | AWS Security Hub CSPM control | Coverage |
 | --- | --- | --- |
@@ -80,58 +136,17 @@ Mappings cite the current [AWS Security Hub CSPM control reference](https://docs
 | CloudTrail presence, multi-Region, delivery / log validation | CloudTrail.1 / .4 | Partial / direct |
 | GuardDuty detector enabled | GuardDuty.1 | Direct |
 | Public EC2 IPv4 / attached EBS encryption / VPC flow logs | EC2.9 / .3 / .6 | Direct / direct / partial |
-| Public security-group SSH or RDP ingress | EC2.13 / .14 | Direct for exact ports; partial for wider ranges |
+| Public security-group SSH or RDP ingress | EC2.13 / .14 | Direct for exact ports, partial for wider ranges |
 
-## Report
 
-The JSON includes account ID, finding evidence, severity counts, checks that passed, API errors, completion time, the score model, and the project's heuristic score. Findings include `control_mappings` when a documented Security Hub relationship applies. Reports can also include a `comparison` section when `--baseline` is supplied and exact-resource exception annotations when `--exceptions` is supplied.
+## Explore the code
 
-The score starts at 100 and subtracts 12 points per CRITICAL finding, 8 per HIGH, 4 per MEDIUM, 1 per LOW, and 0 per INFO finding. Passed checks do not dilute findings. The score is unavailable when a scan has API errors or no checks complete. It is a project heuristic, not an AWS or compliance score. Review findings against intended architecture before changing a resource. CloudFront-backed public data, for example, may be intentionally accessible through a distribution while the S3 origin remains private.
+- [CLI](cloudsentinel/cli.py) and [scan orchestration](cloudsentinel/scanner.py)
+- [Service checks](cloudsentinel/checks/) and [unit tests](tests/)
+- [Report model and scoring](cloudsentinel/models.py), [comparisons and exceptions](cloudsentinel/reporting.py) and [control mappings](cloudsentinel/frameworks.py)
 
-## Safety and limitations
+## Roadmap
 
-- Read-only API calls are used by the current scanner modules.
-- AWS API permissions determine coverage. Access denied responses are recorded as errors.
-- The scanner inspects S3 and IAM account-wide, CloudFront distributions globally, and Lambda, CloudTrail, GuardDuty, Security Hub, and EC2/VPC in the selected region only.
-- A bucket policy public classification and the account/bucket Block Public Access settings are separate controls. Review both findings and your intended access path.
-- Framework names are pointers for future mapping work. This initial version has not been independently certified against a benchmark.
-
-## Project structure
-
-```text
-cloudsentinel/
-├── cloudsentinel/
-│   ├── checks/
-│   │   ├── cloudfront.py
-│   │   ├── cloudtrail.py
-│   │   ├── guardduty.py
-│   │   ├── ec2.py
-│   │   ├── iam.py
-│   │   ├── lambda_checks.py
-│   │   ├── s3.py
-│   │   └── securityhub.py
-│   ├── cli.py
-│   ├── models.py
-│   ├── reporting.py
-│   └── scanner.py
-├── tests/
-│   ├── test_cloudfront.py
-│   ├── test_cloudtrail.py
-│   ├── test_reporting.py
-│   ├── test_guardduty.py
-│   ├── test_lambda_checks.py
-│   └── test_securityhub.py
-├── examples/
-│   ├── cloudsentinel-exceptions.json
-│   └── cloudsentinel-readonly-policy.json
-└── pyproject.toml
-```
-
-## Planned next steps
-
-1. Continue expanding coverage for remaining service permission failures and paginated inventories.
-2. Refine framework mappings and scoring after the check catalog is established.
-
-## License
-
-MIT. See `LICENSE`.
+- Expand service coverage toward 50+ checks and test more partial failures.
+- Add PDF reports alongside JSON.
+- Package the CLI for Docker and automate testing with GitHub Actions.
