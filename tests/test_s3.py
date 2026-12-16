@@ -14,6 +14,10 @@ def client_error(code, operation):
 def configured_client():
     client = Mock()
     client.get_paginator.return_value.paginate.return_value = [{"Buckets": [{"Name": "demo"}]}]
+    client.get_bucket_logging.return_value = {"LoggingEnabled": {"TargetBucket": "logs"}}
+    client.get_bucket_ownership_controls.return_value = {
+        "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]}
+    }
     client.get_bucket_location.return_value = {"LocationConstraint": None}
     client.get_public_access_block.return_value = {
         "PublicAccessBlockConfiguration": {
@@ -69,7 +73,8 @@ class S3CheckTests(unittest.TestCase):
         self.assertEqual(report.findings, [])
         self.assertEqual(
             {item["check_id"] for item in report.passed_checks},
-            {"S3_PUBLIC_ACCESS_BLOCK", "S3_POLICY_PUBLIC", "S3_ENCRYPTION", "S3_VERSIONING"},
+            {"S3_PUBLIC_ACCESS_BLOCK", "S3_POLICY_PUBLIC", "S3_ENCRYPTION", "S3_VERSIONING",
+             "S3_OWNER_ENFORCED", "S3_ACCESS_LOGGING"},
         )
         self.assertEqual(report.errors, [])
 

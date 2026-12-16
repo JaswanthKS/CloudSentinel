@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from cloudsentinel.checks.common import check
 from cloudsentinel.models import Finding, ScanReport
 
 
@@ -17,6 +18,12 @@ def scan_iam(iam, report: ScanReport, key_age_days: int = 90) -> None:
     """Inspect IAM identity hygiene using read-only API operations."""
     try:
         summary = iam.get_account_summary().get("SummaryMap", {})
+        if "AccountAccessKeysPresent" in summary:
+            present = summary["AccountAccessKeysPresent"]
+            check(report, "IAM_ROOT_ACCESS_KEYS", "root", None, present == 0,
+                  "Absence of root access keys", "CRITICAL",
+                  "Migrate dependencies to roles and retire root access keys.",
+                  access_keys_present=present)
         if summary.get("AccountMFAEnabled", 0) == 1:
             report.add_pass("IAM_ROOT_MFA", "Root account MFA is enabled", "root")
         else:
@@ -75,3 +82,40 @@ def scan_iam(iam, report: ScanReport, key_age_days: int = 90) -> None:
                     report.add_pass("IAM_ACCESS_KEY_AGE", "Active access key is below the age threshold", f"{username}:{key['AccessKeyId'][-4:]}")
         except (BotoCoreError, ClientError) as exc:
             report.add_error("iam", f"ListAccessKeys:{username}", _error_code(exc))
+
+
+def scan_password_policy(iam, report: ScanReport) -> None:
+    try:
+        policy = iam.get_account_password_policy()["PasswordPolicy"]
+    except (BotoCoreError, ClientError) as exc:
+        if _error_code(exc) != "NoSuchEntity":
+            report.add_error("iam", "GetAccountPasswordPolicy", _error_code(exc))
+            return
+        policy = None
+    check(report, "IAM_CUSTOM_PASSWORD_POLICY", "account", None, policy is not None,
+          "Custom IAM password policy", "LOW",
+          "Evaluate the AWS default and define a custom policy for IAM console users if needed.",
+          custom_policy=policy is not None)
+    if policy is None:
+        return
+    length = policy["MinimumPasswordLength"]
+    check(report, "IAM_PASSWORD_LENGTH", "account", None, length >= 14,
+          "IAM minimum password length of 14 characters", "MEDIUM",
+          "Set a minimum length of at least 14 characters for IAM user passwords.",
+          minimum_length=length)
+    history = policy.get("PasswordReusePrevention", 0)
+    check(report, "IAM_PASSWORD_REUSE", "account", None, history >= 24,
+          "IAM password history of 24 passwords", "LOW",
+          "Review reuse controls and prevent reuse of the previous 24 passwords.",
+          history_size=history)
+    for check_id, field, label in (
+        ("IAM_PASSWORD_UPPERCASE", "RequireUppercaseCharacters", "uppercase letters"),
+        ("IAM_PASSWORD_LOWERCASE", "RequireLowercaseCharacters", "lowercase letters"),
+        ("IAM_PASSWORD_NUMBERS", "RequireNumbers", "numbers"),
+        ("IAM_PASSWORD_SYMBOLS", "RequireSymbols", "symbols"),
+    ):
+        required = policy.get(field, False)
+        check(report, check_id, "account", None, required,
+              f"IAM password requirement for {label}", "LOW",
+              f"Review whether IAM console passwords should require {label}.",
+              required=required)

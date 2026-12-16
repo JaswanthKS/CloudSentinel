@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from cloudsentinel.checks.common import check
 from cloudsentinel.models import Finding, ScanReport
 
 
@@ -102,6 +103,13 @@ def scan_instances(ec2, report: ScanReport, region: str) -> None:
 
     for reservation in reservations:
         for instance in reservation.get("Instances", []):
+            metadata = instance.get("MetadataOptions", {})
+            if (metadata.get("HttpEndpoint") == "enabled" and "HttpTokens" in metadata
+                    and instance.get("State", {}).get("Name") not in {"terminated", "shutting-down"}):
+                check(report, "EC2_IMDSV2", instance["InstanceId"], region,
+                      metadata["HttpTokens"] == "required", "EC2 instance metadata token enforcement",
+                      "MEDIUM", "Verify workload compatibility and require IMDSv2 tokens.",
+                      http_tokens=metadata["HttpTokens"])
             public_ip = instance.get("PublicIpAddress")
             if not public_ip:
                 continue
@@ -184,3 +192,15 @@ def scan_vpc_controls(ec2, report: ScanReport, region: str) -> None:
                 {"vpc_id": vpc_id},
                 ["AWS Foundational Security Best Practices", "CIS AWS Foundations"],
             ))
+
+
+def scan_ebs_default(ec2, report: ScanReport, region: str) -> None:
+    try:
+        enabled = ec2.get_ebs_encryption_by_default()["EbsEncryptionByDefault"]
+    except (BotoCoreError, ClientError) as exc:
+        report.add_error("ec2", "GetEbsEncryptionByDefault", _error_code(exc))
+        return
+    check(report, "EC2_EBS_DEFAULT_ENCRYPTION", region, region, enabled,
+          "Regional EBS encryption by default", "MEDIUM",
+          "Enable EBS encryption by default for new volumes in this region.",
+          encryption_by_default=enabled)

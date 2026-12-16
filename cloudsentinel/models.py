@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from cloudsentinel import __version__
 from cloudsentinel.frameworks import controls_for
 
 
@@ -55,7 +56,7 @@ class ScanReport:
     def to_dict(self) -> dict[str, Any]:
         counts = {severity: sum(f.severity == severity for f in self.findings) for severity in SEVERITIES}
         return {
-            "tool": {"name": "CloudSentinel", "version": "0.6.0"},
+            "tool": {"name": "CloudSentinel", "version": __version__},
             "account_id": self.account_id,
             "started_at": self.started_at,
             "completed_at": datetime.now(timezone.utc).isoformat(),
