@@ -32,6 +32,38 @@ class SecurityHubCheckTests(unittest.TestCase):
         self.assertEqual(report.findings, [])
         self.assertEqual(report.errors[0]["message"], "InvalidAccessException")
 
+    def test_explicit_non_subscription_for_current_account(self):
+        for suffix in ("", " CSPM"):
+            with self.subTest(suffix=suffix):
+                client = Mock()
+                message = f"Account 123456789012 is not subscribed to AWS Security Hub{suffix}"
+                client.describe_hub.side_effect = ClientError(
+                    {"Error": {"Code": "InvalidAccessException", "Message": message}}, "DescribeHub")
+                report = ScanReport.start("123456789012")
+                scan_securityhub(client, report, "us-east-1")
+                self.assertFalse(report.errors)
+                self.assertEqual(report.score, 96)
+                self.assertEqual(report.findings[0].evidence["reason"], "not_subscribed")
+                self.assertNotIn(message, str(report.to_dict()))
+                client.get_findings.assert_not_called()
+
+    def test_unrelated_access_errors_remain_incomplete(self):
+        for code, message in [
+            ("AccessDenied", "Account 123456789012 is not subscribed to AWS Security Hub CSPM"),
+            ("InvalidAccessException", "Account 999999999999 is not subscribed to AWS Security Hub"),
+            ("InvalidAccessException", "User is not authorized to perform this action"),
+        ]:
+            with self.subTest(code=code, message=message):
+                client = Mock()
+                client.describe_hub.side_effect = ClientError(
+                    {"Error": {"Code": code, "Message": message}}, "DescribeHub")
+                report = ScanReport.start("123456789012")
+                scan_securityhub(client, report, "us-east-1")
+                self.assertIsNone(report.score)
+                self.assertEqual(report.errors[0]["message"], code)
+                self.assertFalse(report.findings)
+                client.get_findings.assert_not_called()
+
     def test_passes_when_no_active_high_findings_are_present(self):
         client = Mock()
         client.describe_hub.return_value = {"HubArn": "arn:aws:securityhub:us-east-1:123456789012:hub/default"}

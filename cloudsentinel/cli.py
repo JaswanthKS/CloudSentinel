@@ -23,11 +23,15 @@ def scan(
     profile: Optional[str] = typer.Option(None, "--profile", help="AWS shared-config profile. Uses the standard AWS credential chain when omitted."),
     region: Optional[str] = typer.Option(None, "--region", help="Default AWS region for regional service clients."),
     output: Path = typer.Option(Path("cloudsentinel-report.json"), "--output", "-o", help="Path for the JSON report."),
+    pdf: Optional[Path] = typer.Option(None, "--pdf", help="Also write a PDF assessment to this path."),
     key_age_days: int = typer.Option(90, "--key-age-days", min=1, help="Report active IAM access keys at least this old."),
     baseline: Optional[Path] = typer.Option(None, "--baseline", help="Previous JSON report to compare with this scan."),
     exceptions: Optional[Path] = typer.Option(None, "--exceptions", help="JSON file of exact-resource, expiring finding exceptions."),
 ) -> None:
     """Run read-only AWS checks and optionally compare a baseline and annotate exceptions."""
+    if pdf is not None and (pdf.resolve() == output.resolve() or
+                            (pdf.exists() and output.exists() and pdf.samefile(output))):
+        raise typer.BadParameter("Choose different PDF and JSON paths.")
     baseline_data = None
     exception_entries = None
     try:
@@ -63,6 +67,15 @@ def scan(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report_data, indent=2, default=str) + "\n", encoding="utf-8")
 
+    if pdf is not None:
+        from cloudsentinel.pdf import write_pdf
+        try:
+            write_pdf(report_data, pdf)
+        except OSError as exc:
+            console.print(f"PDF export failed ({type(exc).__name__}). JSON saved to {output}", markup=False)
+            raise typer.Exit(code=2) from exc
+        console.print(f"PDF report: {pdf}", markup=False)
+
     table = Table(title=f"Account {report.account_id}")
     table.add_column("Severity")
     table.add_column("Findings", justify="right")
@@ -74,7 +87,7 @@ def scan(
     console.print(f"Score: {report.score if report.score is not None else 'not available'}  |  Report: {output}")
     if "comparison" in report_data:
         comparison = report_data["comparison"]
-        console.print(f"Baseline: {comparison['new_count']} new, {comparison['resolved_count']} resolved, {comparison['retained_count']} retained")
+        console.print(f"Baseline: {comparison['new_count']} new, {comparison['resolved_count']} resolved, {comparison['retained_count']} retained, {comparison['unverified_count']} unverified")
     if "exception_summary" in report_data:
         summary = report_data["exception_summary"]
         console.print(f"Exceptions: {summary['matched']} matched, {summary['expired']} expired, {summary['stale']} stale")

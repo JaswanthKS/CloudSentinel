@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cloudsentinel"
-version = "0.7.0"
+version = "0.8.0"
 description = "A read-only AWS security posture scanner for learning and portfolio use"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["boto3>=1.40,<2", "typer>=0.12,<1", "rich>=13.7,<15"]
+dependencies = ["boto3>=1.40,<2", "typer>=0.12,<1", "rich>=13.7,<15", "reportlab>=4.2,<5"]
 
 [project.scripts]
 cloudsentinel = "cloudsentinel.cli:app"

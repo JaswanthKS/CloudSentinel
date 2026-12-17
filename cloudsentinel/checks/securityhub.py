@@ -34,13 +34,19 @@ def scan_securityhub(client, report: ScanReport, region: str) -> None:
         hub = client.describe_hub()
     except ClientError as exc:
         code = _error_code(exc)
-        if code == "ResourceNotFoundException":
+        # InvalidAccessException alone can also mean insufficient permissions.
+        message = str(exc.response.get("Error", {}).get("Message", "")).strip()
+        unsubscribed = code == "InvalidAccessException" and message in {
+            f"Account {report.account_id} is not subscribed to AWS Security Hub{suffix}"
+            for suffix in ("", " CSPM")
+        }
+        if code == "ResourceNotFoundException" or unsubscribed:
             report.findings.append(Finding(
                 "SECURITYHUB_NOT_ENABLED", "Security Hub is not enabled in this region", "MEDIUM",
                 "account", region,
                 "Security Hub did not return a Hub resource for the selected region.",
                 "Enable Security Hub only if you need its findings aggregation and control checks; review service pricing first.",
-                {"region_checked": region},
+                {"region_checked": region, "reason": "not_subscribed" if unsubscribed else "hub_not_found"},
                 ["AWS Foundational Security Best Practices"],
             ))
         else:

@@ -1,0 +1,5 @@
+**
+!README.md
+!pyproject.toml
+!cloudsentinel/
+!cloudsentinel/**/*.py

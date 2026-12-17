@@ -11,3 +11,5 @@ reports/
 .coverage
 htmlcov/
 .DS_Store
+
+*.pdf

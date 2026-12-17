@@ -1,6 +1,6 @@
 # CloudSentinel
 
-**Read-only AWS security posture scanner for the command line** · v0.7.0 · Python 3.10+ · [MIT license](LICENSE)
+**Read-only AWS security posture scanner for the command line** · v0.8.0 · Python 3.10+ · [MIT license](LICENSE)
 
 CloudSentinel uses Boto3 to review an AWS account for issues such as missing MFA, public S3 bucket policies and unencrypted EBS volumes. It prints a severity summary and writes a JSON report with evidence, remediation guidance and selected AWS Security Hub control references.
 
@@ -47,6 +47,7 @@ cloudsentinel --profile audit-readonly --region us-east-1 --output reports/asses
 
 | Option | Default or behavior |
 | --- | --- |
+| `--pdf` | Optional path for a PDF summary alongside JSON |
 | `--profile` | Standard Boto3 credential chain |
 | `--region` | Session region, then `us-east-1` |
 | `--output`, `-o` | `cloudsentinel-report.json` in the current directory. Existing files are overwritten. |
@@ -86,7 +87,7 @@ Run again with the same account, region and permissions. Use a separate output f
 cloudsentinel --baseline reports/first.json --exceptions examples/cloudsentinel-exceptions.json --output reports/current.json
 ```
 
-The `comparison` section groups findings by check ID, resource and region. It lists new and resolved findings, counts retained findings and records severity changes. A missing finding can also mean that coverage changed. Review both reports for errors before treating it as fixed.
+The `comparison` section groups findings by check ID, resource and region. It lists new and resolved findings, counts retained findings and records severity changes. When the current scan has errors, missing findings appear under `unverified_findings` instead of counting as resolved. Even without errors, a change in scope can make findings disappear. Review both reports for errors before treating it as fixed.
 
 The [exception template](examples/cloudsentinel-exceptions.json) starts empty. Copy it to a private file and add entries like this one. Match the report's region exactly, including `null` for global findings.
 
@@ -163,8 +164,22 @@ RDS, KMS, Secrets Manager, S3 bucket and IAM user, MFA device and access key lis
 - [Service checks](cloudsentinel/checks/) and [unit tests](tests/)
 - [Report model and scoring](cloudsentinel/models.py), [comparisons and exceptions](cloudsentinel/reporting.py) and [control mappings](cloudsentinel/frameworks.py)
 
-## Roadmap
+## PDF reports and scan coverage
 
-- Validate regional coverage and policy scope in a dedicated AWS test account.
-- Add PDF reports alongside JSON.
-- Package the CLI for Docker and automate testing with GitHub Actions.
+Run `cloudsentinel -o reports/assessment.json --pdf reports/assessment.pdf` to create both files from one scan. Keep both private. The PDF includes resource identifiers, remediation, mapped controls, accepted risk dates and any scan failures. JSON retains the detailed evidence. Use separate output paths and keep earlier baselines in separate files.
+
+The Security Hub check treats a missing hub or an explicit AWS subscription message for the scanned account as a regional finding. Other access failures leave the score unavailable. The scanner never enables paid services.
+
+## Docker
+
+Build with `docker build -t cloudsentinel .`. Run `docker run --rm --network none cloudsentinel --help` for an offline check. The image runs as UID 10001 by default. The example below uses your Linux user ID so reports belong to you. Supply short-lived credentials through the environment only for an authorized scan.
+
+```bash
+mkdir -p reports
+docker run --rm --user "$(id -u):$(id -g)" \
+  -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
+  -v "$PWD/reports:/reports" cloudsentinel --region us-east-1 \
+  -o /reports/assessment.json --pdf /reports/assessment.pdf
+```
+
+GitHub Actions runs mocked tests on Python 3.10, 3.12 and 3.13 and checks the container CLI without AWS credentials. Live regional coverage and IAM policy scope still need validation in a dedicated test account.

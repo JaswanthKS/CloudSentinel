@@ -55,6 +55,9 @@ def compare_reports(current: dict[str, Any], baseline: dict[str, Any]) -> dict[s
 
     new_findings = [_finding_summary(latest[key]) for key in sorted(latest_keys - previous_keys, key=lambda key: (key[0], key[1], key[2] or ""))]
     resolved_findings = [_finding_summary(previous[key]) for key in sorted(previous_keys - latest_keys, key=lambda key: (key[0], key[1], key[2] or ""))]
+    unverified = []
+    if current.get("errors"):
+        unverified, resolved_findings = resolved_findings, []
     retained_keys = previous_keys & latest_keys
     severity_changes = [
         {
@@ -71,6 +74,8 @@ def compare_reports(current: dict[str, Any], baseline: dict[str, Any]) -> dict[s
     return {
         "baseline_started_at": baseline.get("started_at"),
         "new_count": len(new_findings),
+        "unverified_count": len(unverified),
+        "unverified_findings": unverified,
         "resolved_count": len(resolved_findings),
         "retained_count": len(retained_keys),
         "severity_change_count": len(severity_changes),
