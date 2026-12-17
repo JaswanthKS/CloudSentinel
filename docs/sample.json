@@ -1,0 +1,113 @@
+{
+  "tool": {
+    "name": "CloudSentinel",
+    "version": "0.8.1"
+  },
+  "account_id": "000000000000 (fictional)",
+  "started_at": "2026-12-17T13:43:46.589584+00:00",
+  "completed_at": "2026-12-17T13:43:46.673613+00:00",
+  "score": 88,
+  "coverage": {
+    "checks_passed": 1,
+    "findings": 2,
+    "errors": 0
+  },
+  "severity_counts": {
+    "CRITICAL": 0,
+    "HIGH": 1,
+    "MEDIUM": 1,
+    "LOW": 0,
+    "INFO": 0
+  },
+  "findings": [
+    {
+      "check_id": "EC2_SG_PUBLIC_INGRESS",
+      "title": "Security group allows ingress from the internet",
+      "severity": "HIGH",
+      "resource": "sg-demo-admin",
+      "region": "us-east-1",
+      "description": "One or more inbound rules accept traffic from 0.0.0.0/0 or ::/0. Exposure severity is based on the configured port range; verify the attached resources and intended access.",
+      "remediation": "Restrict source CIDRs to required networks, use a managed access path, and remove rules that are no longer needed.",
+      "evidence": {
+        "vpc_id": "vpc-demo",
+        "open_rules": [
+          {
+            "protocol": "tcp",
+            "ports": "22",
+            "cidrs": [
+              "0.0.0.0/0"
+            ]
+          }
+        ]
+      },
+      "frameworks": [
+        "AWS Foundational Security Best Practices",
+        "CIS AWS Foundations"
+      ],
+      "control_mappings": [
+        {
+          "framework": "AWS Security Hub CSPM",
+          "control_id": "EC2.13",
+          "coverage": "direct",
+          "scope_note": "Unrestricted ingress includes port 22.",
+          "source_url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-controls-reference.html",
+          "reference_checked_on": "2026-12-12"
+        }
+      ]
+    },
+    {
+      "check_id": "EC2_EBS_DEFAULT_ENCRYPTION",
+      "title": "Regional EBS encryption by default check failed",
+      "severity": "MEDIUM",
+      "resource": "us-east-1",
+      "region": "us-east-1",
+      "description": "Observed encryption_by_default=False.",
+      "remediation": "Enable EBS encryption by default for new volumes in this region.",
+      "evidence": {
+        "encryption_by_default": false
+      },
+      "frameworks": [],
+      "control_mappings": []
+    }
+  ],
+  "passed_checks": [
+    {
+      "check_id": "EC2_SG_PUBLIC_INGRESS",
+      "title": "Security group has no unrestricted internet ingress",
+      "resource": "sg-demo-private"
+    }
+  ],
+  "errors": [],
+  "score_model": {
+    "name": "CloudSentinel finding penalty v1",
+    "deductions": {
+      "CRITICAL": 12,
+      "HIGH": 8,
+      "MEDIUM": 4,
+      "LOW": 1,
+      "INFO": 0
+    },
+    "errors_make_score_unavailable": true
+  },
+  "score_note": "Project heuristic: start at 100 and subtract the documented points per finding. Passed checks do not dilute findings. The score is unavailable when checks fail or no checks complete; it is not a compliance certification or an AWS Security Hub score.",
+  "comparison": {
+    "baseline_started_at": "2026-12-17T13:43:46.588360+00:00",
+    "new_count": 1,
+    "unverified_count": 0,
+    "unverified_findings": [],
+    "resolved_count": 0,
+    "retained_count": 1,
+    "severity_change_count": 0,
+    "new_findings": [
+      {
+        "check_id": "EC2_SG_PUBLIC_INGRESS",
+        "title": "Security group allows ingress from the internet",
+        "severity": "HIGH",
+        "resource": "sg-demo-admin",
+        "region": "us-east-1"
+      }
+    ],
+    "resolved_findings": [],
+    "severity_changes": []
+  }
+}
