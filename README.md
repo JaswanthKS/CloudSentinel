@@ -1,10 +1,42 @@
 # CloudSentinel
 
-**Read-only AWS security posture scanner for the command line** · v0.8.1 · Python 3.10+ · [MIT license](LICENSE)
+[![Offline checks](https://github.com/JaswanthKS/CloudSentinel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JaswanthKS/CloudSentinel/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-326994)](pyproject.toml)
+[![Tests at v0.8.1](https://img.shields.io/badge/v0.8.1-68%20tests-08766b)](tests/)
+[![MIT license](https://img.shields.io/badge/license-MIT-536477)](LICENSE)
 
-CloudSentinel uses Boto3 to review an AWS account for issues such as missing MFA, public S3 bucket policies and unencrypted EBS volumes. It prints a severity summary and writes a JSON report with evidence, remediation guidance and selected AWS Security Hub control references.
+CloudSentinel is a read-only Python CLI for reviewing AWS security settings. It detects **53 types of findings across 12 service groups**, compares scans over time and exports evidence to JSON and a PDF summary.
 
-Use a previous report to see which findings appeared, disappeared or changed severity. Document accepted risks with expiring exceptions while keeping the original findings and score visible.
+[Sample PDF](docs/sample.pdf) · [JSON evidence](docs/sample.json) · [Coverage](#coverage) · [Installation](#quick-start) · [Latest release](https://github.com/JaswanthKS/CloudSentinel/releases/latest)
+
+## What changed since the last scan?
+
+In this fictional example, a new security group rule allows SSH from any IPv4 address. The regional EBS encryption default was already off. CloudSentinel identifies the new rule separately so the reviewer can investigate the change first.
+
+![Animated CLI output for a fictional scan with one new finding, one retained finding and zero errors](docs/demo.gif)
+
+After [installing the CLI](#quick-start), run `python examples/demo.py` from the repository root. The demo runs the security group and EBS checks against mocked EC2 responses without AWS credentials. It writes a baseline and two sample reports in `reports/demo/`. Repeating the demo replaces those three files.
+
+The example score is **88/100**. Public SSH deducts eight points and the disabled EBS encryption default deducts four. If a check fails because the scanner lacks access, the score is unavailable. Missing findings from a partial scan stay unverified.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A["CLI options and AWS profile"] --> B["Boto3 session and STS identity"]
+    B --> C["Global checks · IAM, S3, CloudFront"]
+    B --> D["Regional checks · nine service groups"]
+    C --> E["Findings, passes and errors"]
+    D --> E
+    E --> F["Score and control mappings"]
+    F --> G["Compare scans and annotate risks"]
+    H["Optional baseline and exceptions"] --> G
+    G --> I["JSON evidence"]
+    G --> J["Optional PDF summary"]
+    G --> K["Terminal summary"]
+```
+
+A live scan uses one selected region plus account-wide checks. CloudSentinel writes reports locally. Review the evidence and resource context before making changes. The scanner does not remediate resources.
 
 ## Quick start
 
@@ -185,3 +217,9 @@ docker run --rm --user "$(id -u):$(id -g)" \
 ```
 
 GitHub Actions runs mocked tests on Python 3.10, 3.12 and 3.13 and checks the container CLI without AWS credentials. Live regional coverage and IAM policy scope still need validation in a dedicated test account.
+
+## Project resources
+
+- [Contributing and running tests](CONTRIBUTING.md)
+- [Security policy and private reporting](SECURITY.md)
+- [Offline demo source](examples/demo.py)
