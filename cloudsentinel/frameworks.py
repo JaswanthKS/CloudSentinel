@@ -42,7 +42,7 @@ _STATIC_MAPPINGS: dict[str, list[dict[str, str]]] = {
         _mapping("CloudFront.9", "direct", "Checks whether custom origins use HTTPS.")
     ],
     "CLOUDFRONT_LOGGING": [
-        _mapping("CloudFront.5", "direct", "Checks whether distribution access logging is enabled.")
+        _mapping("CloudFront.5", "partial", "Checks legacy logging only. Standard logging v2 is outside this check.")
     ],
     "CLOUDFRONT_MINIMUM_TLS": [
         _mapping("CloudFront.15", "partial", "Checks the configured minimum TLS version for custom-domain viewers.")
