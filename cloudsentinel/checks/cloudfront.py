@@ -68,16 +68,24 @@ def scan_cloudfront(client, report: ScanReport) -> None:
         else:
             report.add_pass("CLOUDFRONT_ORIGIN_HTTPS", "No custom origin permits an HTTP-only connection", resource)
 
-        logging = distribution.get("Logging") or {}
-        if logging.get("Enabled", False):
-            report.add_pass("CLOUDFRONT_LOGGING", "CloudFront access logging is enabled", resource)
+        # ListDistributions has no Logging field. Never infer status from its absence.
+        try:
+            config = client.get_distribution_config(Id=distribution_id)["DistributionConfig"]
+        except ClientError as exc:
+            report.add_error("cloudfront", "GetDistributionConfig", _error_code(exc))
         else:
-            report.findings.append(Finding(
-                "CLOUDFRONT_LOGGING", "CloudFront access logging is disabled", "LOW", resource, region,
-                "The distribution configuration does not have standard access logging enabled.",
-                "Enable and retain access logs when required by the site's monitoring and incident-response needs.",
-                {"distribution": domain}, [],
-            ))
+            enabled = (config.get("Logging") or {}).get("Enabled")
+            if enabled is True:
+                report.add_pass("CLOUDFRONT_LOGGING", "CloudFront legacy logging is enabled", resource)
+            elif enabled is False:
+                report.findings.append(Finding(
+                    "CLOUDFRONT_LOGGING", "CloudFront legacy logging is disabled", "LOW", resource, region,
+                    "Legacy standard logging is off. This check does not inspect standard logging v2.",
+                    "Verify other log delivery methods before deciding whether to enable legacy logging.",
+                    {"legacy_logging_enabled": False}, [],
+                ))
+            else:
+                report.add_error("cloudfront", "GetDistributionConfig", "MissingLoggingStatus")
 
         aliases = distribution.get("Aliases", {}).get("Items", []) or []
         cert = distribution.get("ViewerCertificate") or {}

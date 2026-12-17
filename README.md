@@ -1,6 +1,6 @@
 # CloudSentinel
 
-**Read-only AWS security posture scanner for the command line** · v0.8.0 · Python 3.10+ · [MIT license](LICENSE)
+**Read-only AWS security posture scanner for the command line** · v0.8.1 · Python 3.10+ · [MIT license](LICENSE)
 
 CloudSentinel uses Boto3 to review an AWS account for issues such as missing MFA, public S3 bucket policies and unencrypted EBS volumes. It prints a severity summary and writes a JSON report with evidence, remediation guidance and selected AWS Security Hub control references.
 
@@ -111,6 +111,8 @@ The `exception_summary` counts matched, expired and stale entries. Exceptions an
 
 **53 distinct finding types across 12 service groups.** The count excludes inventory-only passes. The number of checks that run depends on permissions, available resources and applicable settings.
 
+**Upgrading from 0.8.0?** Discard earlier CloudFront logging findings until verified. The distribution list omits logging status. The scanner now reads the legacy setting through `cloudfront:GetDistributionConfig`. Review the new distribution-scoped permission in the example policy before granting it. This API can return sensitive origin settings. The logging check writes only the status as evidence. Missing permission leaves the score unavailable. Verify standard logging v2 separately.
+
 **Upgrading from 0.6.0?** Review the [updated read-only policy](examples/cloudsentinel-readonly-policy.json) before scanning. New reads include IAM password policy, S3 ownership and access logging, regional EBS defaults, RDS, KMS, Secrets Manager and AWS Config. Replace both the region conditions and the region in the KMS key ARN. Missing permissions can make a scan incomplete and its score unavailable. Create a fresh baseline after upgrading because new checks can flag existing configurations.
 
 IAM and S3 checks run account-wide. CloudFront checks cover global distributions. The remaining checks run in one selected region per invocation.
@@ -119,7 +121,7 @@ IAM and S3 checks run account-wide. CloudFront checks cover global distributions
 | --- | --- |
 | IAM (11) | Root MFA and root access keys, user MFA and active key age, custom password policy, minimum length, reuse prevention, uppercase, lowercase, numbers and symbols |
 | S3 (6) | Bucket public access blocks, policy status, default encryption, versioning, object ownership and server access logging |
-| CloudFront (4) | Viewer HTTPS policy, custom origin protocol, access logging, minimum TLS for custom domains |
+| CloudFront (4) | Viewer HTTPS policy, custom origin protocol, legacy access logging, minimum TLS for custom domains |
 | Lambda (2) | Unconditional wildcard invoke grants, function URL authentication |
 | CloudTrail (4) | Trail presence, active logging, multi-region setting, log-file validation |
 | GuardDuty (3) | Detector presence and status, active high-severity findings summary |
@@ -149,7 +151,7 @@ Mappings cite the current [AWS Security Hub CSPM control reference](https://docs
 | Root MFA / IAM user MFA / 90-day access-key age | IAM.9 / IAM.19 / IAM.3 | Direct |
 | S3 bucket public-access settings / versioning | S3.1 / S3.14 | Partial / direct |
 | Public Lambda invoke policy | Lambda.1 | Partial |
-| CloudFront viewer HTTPS / origin HTTPS / logging / minimum TLS | CloudFront.3 / .9 / .5 / .15 | Partial / direct / direct / partial |
+| CloudFront viewer HTTPS / origin HTTPS / logging / minimum TLS | CloudFront.3 / .9 / .5 / .15 | Partial / direct / partial / partial |
 | CloudTrail presence, multi-Region, delivery / log validation | CloudTrail.1 / .4 | Partial / direct |
 | GuardDuty detector enabled | GuardDuty.1 | Direct |
 | Public EC2 IPv4 / attached EBS encryption / VPC flow logs | EC2.9 / .3 / .6 | Direct / direct / partial |

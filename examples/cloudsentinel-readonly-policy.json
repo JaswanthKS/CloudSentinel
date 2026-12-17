@@ -52,6 +52,12 @@
       "Resource": "*"
     },
     {
+      "Sid": "ReadDistributionLoggingConfiguration",
+      "Effect": "Allow",
+      "Action": "cloudfront:GetDistributionConfig",
+      "Resource": "arn:aws:cloudfront::123456789012:distribution/*"
+    },
+    {
       "Sid": "ListLambdaFunctions",
       "Effect": "Allow",
       "Action": "lambda:ListFunctions",
